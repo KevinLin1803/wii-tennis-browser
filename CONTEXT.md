@@ -26,9 +26,9 @@ A browser tennis game in the spirit of Wii Sports Tennis: doubles, 1 human + 3 C
 7. **Human hit (`humanHit`):** window dz = ball.z - player.z in [-2.4, 0.9]. Timing e = (dz+0.5)/1.2 sets direction (early = cross-court pull). Power 1–2.4 from swing speed sets depth and pace. A gesture on the wrong side gives a weak floater.
 8. **Serve:** raise a hand (or Space) to toss, ball apex ~2.88 m; swing quality is distance from the apex and sets aim noise; a poor serve can hit the net.
 9. **Gesture classifier (`Gest.feed`):** works in shoulder-width units relative to the shoulder centre, using the dominant wrist (MediaPipe 16 right / 15 left). `s` = lateral position toward the racket side, `h` = height above the shoulder line. Velocity is taken over ~140 ms.
-   - forehand: vs < -T and recently on racket side (maxS > 0.25)
-   - backhand: vs > T and recently across body (minS < -0.2)
-   - serve/overhead: recently high (h > 0.9) and fast downward
+   - forehand / backhand (loosened 2026-12-04): any mostly-sideways wrist move faster than Ts = 0.75·T. Toward the other side = forehand, toward the racket side = backhand. No start-position requirement.
+   - serve during the toss: recently high (h > 0.9) and moving down and/or toward the camera (MediaPipe z, `d` = depth in front of the shoulders) faster than 0.7·T
+   - overhead in a rally: recently high (h > 0.9) and fast downward
    - T = 6.5 / sensitivity; 420 ms cooldown; the opposite stroke is locked for 900 ms to avoid follow-through false triggers
    - raising either wrist above h > 1.1 tosses when serving
 10. **HUD:** scoreboard, big messages, timing feedback, forehand/backhand side cue, camera preview with skeleton and toss line, menu with handedness, sensitivity, camera/keyboard modes, pause.

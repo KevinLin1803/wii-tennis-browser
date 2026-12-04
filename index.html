@@ -42,6 +42,7 @@ video{display:none}
 #res:empty{display:none}
 .opts{display:grid;gap:12px;margin-bottom:18px}
 .opts label{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:16px}
+.hint{margin:-6px 0 0;font-size:14px;line-height:1.4;opacity:.75}
 select,input[type=range]{font:16px Fredoka,sans-serif;min-height:36px}
 .btns{display:flex;flex-wrap:wrap;gap:10px}
 .btns button{flex:1 1 160px;min-height:48px;border-radius:14px;border:2px solid var(--blue);background:#fff;color:var(--blue);font:600 17px Fredoka,sans-serif;cursor:pointer}
@@ -82,7 +83,8 @@ kbd{background:#eef2ff;border-radius:5px;padding:0 6px;font-family:inherit}
     <p id="res"></p>
     <div class="opts">
       <label>Racket hand <select id="hand"><option value="1">Right</option><option value="-1">Left</option></select></label>
-      <label>Swing sensitivity <input id="sens" type="range" min="0.6" max="1.8" step="0.1"></label>
+      <label>Swing sensitivity <input id="sens" type="range" min="0.6" max="1.8" step="0.1" aria-describedby="sensHint"></label>
+      <p class="hint" id="sensHint"></p>
     </div>
     <div class="btns">
       <button id="bRes" class="pri" hidden>Resume</button>
@@ -95,9 +97,9 @@ kbd{background:#eef2ff;border-radius:5px;padding:0 6px;font-family:inherit}
       <ul>
         <li>Stand 1.5 to 2 m from the laptop, facing it, with your head, shoulders and racket hand in frame.</li>
         <li>Your player runs to the ball on their own. You only time the swing.</li>
-        <li><b>Forehand:</b> swing your racket hand from your racket side across your body.</li>
-        <li><b>Backhand:</b> swing from across your body out to your racket side.</li>
-        <li><b>Serve:</b> raise a hand above your head to toss, then swing down as the ball peaks.</li>
+        <li><b>Forehand:</b> swing your racket hand sideways, across toward your other side.</li>
+        <li><b>Backhand:</b> swing your racket hand sideways, out toward your racket side.</li>
+        <li><b>Serve:</b> raise a hand above your head to toss, then swing down or forward as the ball peaks.</li>
         <li>Swing faster for power. Swing early to pull the ball cross-court, late to push it the other way.</li>
         <li>Keyboard: <kbd>←</kbd> <kbd>→</kbd> swing on that side, <kbd>Space</kbd> toss and serve, hold <kbd>Shift</kbd> for power, <kbd>Esc</kbd> for menu.</li>
       </ul>
@@ -464,17 +466,18 @@ const Gest={hist:[],last:0,lock:{type:'',until:0},
   const ls=L[11],rsh=L[12];if(!ls||!rsh||(ls.visibility<.4&&rsh.visibility<.4))return false;
   const sw=Math.max(.06,Math.hypot(ls.x-rsh.x,ls.y-rsh.y)),cx=(ls.x+rsh.x)/2,cy=(ls.y+rsh.y)/2;
   const sideSign=Math.sign(L[sI].x-cx)||-H,w=L[wI];if(w.visibility<.25)return true;
-  const s=(w.x-cx)/sw*sideSign,h=(cy-w.y)/sw,ho=(cy-L[oI].y)/sw;
-  this.hist.push({t,s,h});while(this.hist.length&&t-this.hist[0].t>900)this.hist.shift();
+  const s=(w.x-cx)/sw*sideSign,h=(cy-w.y)/sw,ho=(cy-L[oI].y)/sw,d=(((ls.z||0)+(rsh.z||0))/2-(w.z||0))/sw;
+  this.hist.push({t,s,h,d});while(this.hist.length&&t-this.hist[0].t>900)this.hist.shift();
   if(h>1.1||(L[oI].visibility>.4&&ho>1.1))onRaise();
   if(t-this.last<420)return true;
   const ref=this.hist.find(q=>t-q.t<=140);if(!ref)return true;const dts=(t-ref.t)/1000;if(dts<.045)return true;
-  const vs=(s-ref.s)/dts,vh=(h-ref.h)/dts,T=6.5/settings.sens;
-  const rec=this.hist.filter(q=>t-q.t<450),maxS=Math.max(...rec.map(q=>q.s)),minS=Math.min(...rec.map(q=>q.s)),maxH=Math.max(...this.hist.filter(q=>t-q.t<700).map(q=>q.h));
+  const vs=(s-ref.s)/dts,vh=(h-ref.h)/dts,vd=(d-ref.d)/dts,T=6.5/settings.sens,Ts=T*.75;
+  const maxH=Math.max(...this.hist.filter(q=>t-q.t<700).map(q=>q.h));
+  const fwdDown=Math.hypot(Math.min(vh,0),Math.max(vd,0)); // serve: down and/or toward the camera
   let g=null;
-  if(maxH>.9&&vh<-T*.9&&Math.abs(vh)>Math.abs(vs))g={type:'serve',speed:-vh};
-  else if(vs<-T&&maxS>.25)g={type:'forehand',speed:-vs};
-  else if(vs>T&&minS<-.2)g={type:'backhand',speed:vs};
+  if(S.state==='toss'&&maxH>.9&&fwdDown>T*.7)g={type:'serve',speed:fwdDown};
+  else if(maxH>.9&&vh<-T*.9&&Math.abs(vh)>Math.abs(vs))g={type:'serve',speed:-vh};
+  else if(Math.abs(vs)>Ts&&Math.abs(vs)>Math.abs(vh)*.6)g=vs<0?{type:'forehand',speed:-vs/.75}:{type:'backhand',speed:vs/.75};
   if(g&&t<this.lock.until&&(this.lock.type==='*'||this.lock.type===g.type))g=null;
   if(g){this.last=t;this.lock={type:g.type==='serve'?'*':g.type==='forehand'?'backhand':'forehand',until:t+900};
    g.power=clamp(g.speed/T,1,2.4);g.src='cam';onSwing(g)}
@@ -524,7 +527,9 @@ addEventListener('keydown',e=>{
 /* ---------- menu ---------- */
 $('hand').value=String(settings.hand);$('sens').value=settings.sens;
 $('hand').onchange=e=>{settings.hand=+e.target.value;saveSettings();makeMesh(you)};
-$('sens').oninput=e=>{settings.sens=+e.target.value;saveSettings()};
+function sensHint(){const v=settings.sens;$('sensHint').textContent=v.toFixed(1)+': '+(v<.9?'Big, fast swings only. Lower it if swings fire on their own.':v<=1.2?'A quick, full swing. Start here.':'Gentle swings count. Raise it if swings are missed.')}
+sensHint();
+$('sens').oninput=e=>{settings.sens=+e.target.value;saveSettings();sensHint()};
 function showMenu(over){$('ov').hidden=false;$('bRes').hidden=over||!S.started;$('hand').disabled=!over&&S.started}
 function togglePause(){if($('ov').hidden){S.paused=true;$('res').textContent='Paused';showMenu(false)}else if(S.started&&S.state!=='over'){S.paused=false;$('ov').hidden=true}}
 $('menuBtn').onclick=()=>{if(S.state!=='menu'&&S.state!=='over')togglePause()};
