@@ -24,6 +24,9 @@ html,body{margin:0;height:100%;overflow:hidden;background:#9fd3ff;font-family:Fr
 #fb.on{opacity:1}
 #hint{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--panel);border-radius:999px;padding:8px 20px;font-size:18px;font-weight:600;box-shadow:0 6px 20px rgba(0,0,0,.15);white-space:nowrap}
 #hint:empty{display:none}
+#oov{position:fixed;left:50%;top:16px;transform:translateX(-50%);background:var(--coral);color:var(--ink);border-radius:999px;padding:8px 20px;font-size:18px;font-weight:700;box-shadow:0 6px 20px rgba(0,0,0,.18);white-space:nowrap;pointer-events:none;z-index:5}
+#oov:empty{display:none}
+.campanel.warn{outline:4px solid var(--coral);outline-offset:-2px}
 #side{position:fixed;top:50%;font-size:34px;font-weight:700;color:#fff;-webkit-text-stroke:3px var(--blue);paint-order:stroke;opacity:0;transition:opacity .15s;pointer-events:none}
 #side.on{opacity:.95}
 .campanel{position:fixed;right:16px;bottom:16px;width:256px;background:var(--panel);border-radius:14px;padding:8px;box-shadow:0 6px 20px rgba(0,0,0,.18)}
@@ -69,10 +72,12 @@ kbd{background:#eef2ff;border-radius:5px;padding:0 6px;font-family:inherit}
 <div id="fb"></div>
 <div id="side"></div>
 <div id="hint"></div>
+<div id="oov" role="status" aria-live="polite"></div>
 
 <div class="campanel" id="campanel" hidden>
   <canvas id="camc" width="320" height="240"></canvas>
   <div class="camstat"><span id="camstat">Starting camera</span><span id="gest"></span></div>
+  <div class="camstat" id="mv"></div>
 </div>
 <video id="vid" playsinline muted></video>
 
@@ -97,9 +102,9 @@ kbd{background:#eef2ff;border-radius:5px;padding:0 6px;font-family:inherit}
       <ul>
         <li>Stand 1.5 to 2 m from the laptop, facing it, with your head, shoulders and racket hand in frame.</li>
         <li>Your player runs to the ball on their own. You only time the swing.</li>
-        <li><b>Forehand:</b> swing your racket hand sideways, across toward your other side.</li>
-        <li><b>Backhand:</b> swing your racket hand sideways, out toward your racket side.</li>
-        <li><b>Serve:</b> raise a hand above your head to toss, then swing down or forward as the ball peaks.</li>
+        <li><b>Get ready:</b> you start in the ready position, racket held in the middle. Moving your hand sideways moves your racket but doesn't hit, unless it's a fast sweep all the way from one side of your body to the other.</li>
+        <li><b>Hit:</b> swing up and/or forward toward the screen. The direction decides the shot: right to left = forehand, left to right = backhand (mirrored for left-handers). Straight up, the game picks.</li>
+        <li><b>Serve:</b> raise your racket hand above your head to toss, then swing down or forward as the ball peaks.</li>
         <li>Swing faster for power. Swing early to pull the ball cross-court, late to push it the other way.</li>
         <li>Keyboard: <kbd>←</kbd> <kbd>→</kbd> swing on that side, <kbd>Space</kbd> toss and serve, hold <kbd>Shift</kbd> for power, <kbd>Esc</kbd> for menu.</li>
       </ul>
@@ -143,9 +148,16 @@ scene.add(sun);
 
 const mat=c=>new THREE.MeshLambertMaterial({color:c});
 function flat(w,h,c,x,y,z){const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),mat(c));m.rotation.x=-Math.PI/2;m.position.set(x,y,z);m.receiveShadow=true;scene.add(m);return m}
-flat(260,260,0x4f9a5c,0,0,0);
-flat(19,38,0x2f8f72,0,.003,0);
-flat(HW*2,HL*2,0x2d5ea8,0,.006,0);
+// Synthetic grass: fine turf grain with faint sand-infill specks and soft lengthwise brushing bands
+function turfTex(base,rx,rz){const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');
+ x.fillStyle=base;x.fillRect(0,0,256,256);
+ for(let y=0;y<256;y+=64){x.fillStyle='rgba(255,255,255,.035)';x.fillRect(0,y,256,32)}
+ for(let i=0;i<14000;i++){const r=Math.random();x.fillStyle=r<.45?'rgba(0,30,0,.12)':r<.9?'rgba(190,255,170,.08)':'rgba(214,190,140,.18)';x.fillRect(Math.random()*256,Math.random()*256,1,r<.9?2:1)}
+ const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rx,rz);t.anisotropy=renderer.capabilities.getMaxAnisotropy();return t}
+const turf=(m,base,rx,rz)=>{m.material=new THREE.MeshLambertMaterial({map:turfTex(base,rx,rz)});return m};
+flat(260,260,0x5a9a52,0,0,0);
+turf(flat(19,38,0,0,.003,0),'#2f7339',6,12);
+turf(flat(HW*2,HL*2,0,0,.006,0),'#3f9146',4,8);
 const lineM=mat(0xffffff),LW=.06;
 function line(x1,z1,x2,z2){const v=x1===x2,L=Math.abs(v?z2-z1:x2-x1)+LW;const m=new THREE.Mesh(new THREE.PlaneGeometry(v?LW:L,v?L:LW),lineM);m.rotation.x=-Math.PI/2;m.position.set((x1+x2)/2,.009,(z1+z2)/2);m.receiveShadow=true;scene.add(m)}
 for(const s of[-1,1]){line(-HW,s*HL,HW,s*HL);line(s*HW,-HL,s*HW,HL);line(s*SW,-HL,s*SW,HL);line(-SW,s*SL,SW,s*SL);line(0,s*HL,0,s*(HL-.25))}
@@ -291,9 +303,9 @@ function setupServe(){
  const d=S.side==='deuce'?1:-1;
  place(you,d*1.0,12.45);place(players[1],-d*2.2,4.6);place(players[2],-d*2.9,-12.1);place(players[3],d*2.0,-4.8);
  ball.live=false;ball.held=true;ball.serve=false;ball.vel.set(0,0,0);
- setHint(S.faults?'Second serve. Raise your hand to toss':(settings.mode==='cam'?'Raise your hand above your head to toss':'Press Space to toss, Space again to serve'));
+ setHint(S.faults?'Second serve. Raise your racket hand to toss':(settings.mode==='cam'?'Raise your racket hand above your head to toss':'Press Space to toss, Space again to serve'));
 }
-function toss(){if(S.state!=='serveReady'||S.paused)return;S.state='toss';ball.held=false;const r=rside(you);
+function toss(){if(S.state!=='serveReady'||S.paused)return;S.state='toss';S.tossAt=performance.now();ball.held=false;const r=rside(you);
  ball.pos.set(you.pos.x+r*.22,1.55,you.pos.z-.4);ball.vel.set(0,5.1,0);S.apex=1.55+5.1*5.1/(2*G);you.tossT=.6;sfx.toss();
  setHint('Swing down as the ball peaks')}
 
@@ -358,7 +370,7 @@ function humanHit(g){
  const r=rside(you),rel=(ball.pos.x-you.pos.x)*r,need=rel>=0?'forehand':'backhand';
  const e=clamp((dz+.5)/1.2,-1.2,1),p=clamp(g.power,1,2.4);
  let tx=r*(need==='forehand'?1:-1)*e*4.4+gauss()*.4,tz=-(8+(p-1)*2.1)+gauss()*.5*(p-.7),t=1.55-.32*(p-1);
- const wrong=g.type==='serve'?ball.pos.y<1.5:g.type!==need;
+ const wrong=g.type==='serve'?ball.pos.y<1.5:(g.type!=='ready'&&g.type!==need); // from ready the game picks the stroke
  if(wrong){tx=gauss()*1.5;tz=-rand(5,8);t=1.85;feedback(g.type==='serve'?'Too low for a smash':'Wrong side!')}
  else feedback(Math.abs(e)<.25?'Perfect!':e<-.6?'Early':e>.6?'Late':'');
  shoot(you,{x:tx,z:tz},t,{stroke:g.type==='serve'&&!wrong?'serve':need,power:wrong?1:p});
@@ -366,7 +378,7 @@ function humanHit(g){
 function onSwing(g){
  showGesture(g);
  if(S.paused||S.state==='menu')return;
- if(S.state==='serveReady'){if(g.src==='key')toss();else setHint('Raise your hand above your head first to toss');return}
+ if(S.state==='serveReady'){if(g.src==='key')toss();else setHint('Raise your racket hand above your head first to toss');return}
  if(S.state==='toss')return serveHit(g.power);
  if(S.state==='rally')return humanHit(g);
  startSwing(you,g.type);sfx.whoosh();
@@ -431,15 +443,19 @@ function animate(dt,t){
   m.g.position.y=p.speed?Math.abs(Math.sin(p.phase))*.05:Math.sin(p.phase)*.012;
   let th=.9,ph=.5;
   const pl=S.plan;
-  if(pl&&pl.hitter===p&&ball.live&&ball.lastTeam!==p.team){const rel=(ball.pos.x-p.pos.x)*rside(p);th=rel>=0?-1.1:3.3;ph=.25}
+  let twoHand=false;
+  if(p.human&&settings.mode==='cam'&&!p.swing){const r=p.ready||'ready';
+   if(r==='ready'){th=1.85;ph=.2;twoHand=true} // racket held out in front, centred
+   else{th=r==='forehand'?-1.1:3.3;ph=.25}}
+  else if(pl&&pl.hitter===p&&ball.live&&ball.lastTeam!==p.team){const rel=(ball.pos.x-p.pos.x)*rside(p);th=rel>=0?-1.1:3.3;ph=.25}
   if(p.swing){p.swing.t+=dt;const k=ease(Math.min(1,p.swing.t/.32));
    if(p.swing.type==='serve'){th=Math.PI/2;ph=lerp(-2.6,1.1,k)}
    else if(p.swing.type==='backhand'){th=lerp(3.6,-.5,k);ph=.2}
    else{th=lerp(-1.5,2.7,k);ph=.2}
    if(p.swing.t>.45)p.swing=null}
   m.yaw.rotation.y=h*th;m.pitch.rotation.z=h*ph;
-  if(p.tossT>0){p.tossT-=dt;m.off.rotation.z=-h*2.7}else m.off.rotation.z=lerp(m.off.rotation.z,h*.25,.15);
-  m.off.rotation.x=-.2;
+  if(p.tossT>0){p.tossT-=dt;m.off.rotation.z=-h*2.7;m.off.rotation.x=-.2}
+  else{m.off.rotation.z=lerp(m.off.rotation.z,twoHand?-h*.5:h*.25,.2);m.off.rotation.x=lerp(m.off.rotation.x,twoHand?-1.37:-.2,.2)} // two-handed: other hand reaches the racket throat
  }
  ballM.position.copy(ball.pos);ballSh.position.set(ball.pos.x,.012,ball.pos.z);const sc=clamp(1.2-ball.pos.y*.15,.5,1.2);ballSh.scale.set(sc,sc,1);
  const cx=lerp(camera.position.x,you.pos.x*.45+ball.pos.x*.12,.05);
@@ -460,30 +476,52 @@ function frame(now){requestAnimationFrame(frame);const dt=Math.min(.05,(now-last
 requestAnimationFrame(frame);
 
 /* ---------- gestures ---------- */
-const Gest={hist:[],last:0,lock:{type:'',until:0},
+const Gest={hist:[],last:0,lock:{type:'',until:0},side:'ready',
  feed(L,t){
-  const H=settings.hand,wI=H===1?16:15,sI=H===1?12:11,oI=H===1?15:16;
+  const H=settings.hand;
   const ls=L[11],rsh=L[12];if(!ls||!rsh||(ls.visibility<.4&&rsh.visibility<.4))return false;
-  const sw=Math.max(.06,Math.hypot(ls.x-rsh.x,ls.y-rsh.y)),cx=(ls.x+rsh.x)/2,cy=(ls.y+rsh.y)/2;
-  const sideSign=Math.sign(L[sI].x-cx)||-H,w=L[wI];if(w.visibility<.25)return true;
-  const s=(w.x-cx)/sw*sideSign,h=(cy-w.y)/sw,ho=(cy-L[oI].y)/sw,d=(((ls.z||0)+(rsh.z||0))/2-(w.z||0))/sw;
+  // steady body frame: turning the shoulders (backhand take-back) makes them look narrower and shifts their centre,
+  // so use the widest recent shoulder width (slowly relaxes if you step back) and the hip centre when hips are visible
+  const sw0=Math.max(.06,Math.hypot(ls.x-rsh.x,ls.y-rsh.y));this.swRef=Math.max(sw0,(this.swRef||sw0)-(t-(this.tPrev||t))*2e-5);this.tPrev=t;
+  const hl=L[23],hr=L[24],hipsOk=hl&&hr&&hl.visibility>.5&&hr.visibility>.5;
+  const sw=this.swRef,cx=hipsOk?(hl.x+hr.x)/2:(ls.x+rsh.x)/2,cy=(ls.y+rsh.y)/2;
+  const sideSign=-H,w=L[H===1?16:15];if(w.visibility<.25)return true;
+  const s=(w.x-cx)/sw*sideSign,h=(cy-w.y)/sw,d=(((ls.z||0)+(rsh.z||0))/2-(w.z||0))/sw;
   this.hist.push({t,s,h,d});while(this.hist.length&&t-this.hist[0].t>900)this.hist.shift();
-  if(h>1.1||(L[oI].visibility>.4&&ho>1.1))onRaise();
-  if(t-this.last<420)return true;
+  if(h>1.1)onRaise(); // toss: racket hand only
+  // side switch: where the wrist sits picks the side (gap between the two limits stops flicker). Sideways moves never hit.
+  const ns=s>.35?'forehand':s<-.35?'backhand':Math.abs(s)<.15?'ready':this.side;if(ns!==this.side){this.side=ns;onSide(ns)}
+  this.hist[this.hist.length-1].side=this.side;
   const ref=this.hist.find(q=>t-q.t<=140);if(!ref)return true;const dts=(t-ref.t)/1000;if(dts<.045)return true;
-  const vs=(s-ref.s)/dts,vh=(h-ref.h)/dts,vd=(d-ref.d)/dts,T=6.5/settings.sens,Ts=T*.75;
+  const vs=(s-ref.s)/dts,vh=(h-ref.h)/dts,vd=(d-ref.d)/dts,T=6.5/settings.sens,Tup=5/settings.sens;
+  if(t-this.last<420)return true;
   const maxH=Math.max(...this.hist.filter(q=>t-q.t<700).map(q=>q.h));
-  const fwdDown=Math.hypot(Math.min(vh,0),Math.max(vd,0)); // serve: down and/or toward the camera
+  const fwdDown=Math.hypot(Math.min(vh,0),vh<1?Math.max(vd,0):0); // serve: down and/or toward the camera; forward only counts while the hand isn't rising
   let g=null;
+  if(S.state==='toss'&&t-(S.tossAt||0)<250)return true; // just tossed: the raise itself can't be the serve
   if(S.state==='toss'&&maxH>.9&&fwdDown>T*.7)g={type:'serve',speed:fwdDown};
   else if(maxH>.9&&vh<-T*.9&&Math.abs(vh)>Math.abs(vs))g={type:'serve',speed:-vh};
-  else if(Math.abs(vs)>Ts&&Math.abs(vs)>Math.abs(vh)*.6)g=vs<0?{type:'forehand',speed:-vs/.75}:{type:'backhand',speed:vs/.75};
+  else if(S.state!=='toss'&&S.state!=='serveReady'){ // shot: upward and/or toward the camera; the side you are on picks the stroke
+   const upFwd=Math.hypot(Math.max(vh,0),Math.max(vd,0));
+   if(upFwd>Tup&&upFwd>Math.abs(vs)*.5){
+    // stroke = direction of the swing itself: toward your other side (right to left for right-handers) = forehand,
+    // toward your racket side (left to right) = backhand. Measured from where the swing began (its latest low point
+    // in the last 0.5 s) plus where it is heading now. Almost no sideways movement = ready (the game picks).
+    const rec=this.hist.filter(q=>t-q.t<500),lo=Math.min(...rec.map(q=>q.h+q.d)),st=rec.filter(q=>q.h+q.d<=lo+.1).pop();
+    const dir=(s-st.s)+vs*.14;
+    g={type:dir<-.1?'forehand':dir>.1?'backhand':'ready',speed:upFwd,ref:Tup}}
+   else{ // full flat sweep: a fast, mostly sideways move from well out on one side to well out on the other (span >= 1.4 shoulder widths in 0.45 s)
+    const win=this.hist.filter(q=>t-q.t<450),mx=Math.max(...win.map(q=>q.s)),mn=Math.min(...win.map(q=>q.s)),Tsweep=7/settings.sens;
+    if(Math.abs(vs)>Tsweep&&Math.abs(vs)>Math.abs(vh)){
+     if(vs<0&&mx>.7&&s<-.7)g={type:'forehand',speed:-vs,ref:Tsweep};
+     else if(vs>0&&mn<-.7&&s>.7)g={type:'backhand',speed:vs,ref:Tsweep}}}}
   if(g&&t<this.lock.until&&(this.lock.type==='*'||this.lock.type===g.type))g=null;
-  if(g){this.last=t;this.lock={type:g.type==='serve'?'*':g.type==='forehand'?'backhand':'forehand',until:t+900};
-   g.power=clamp(g.speed/T,1,2.4);g.src='cam';onSwing(g)}
+  if(g){this.last=t;this.lock={type:g.type==='serve'?'*':'',until:t+900};
+   g.power=clamp(g.speed/(g.ref||T),1,2.4);g.src='cam';onSwing(g)}
   return true}};
 let gestT=0;
-function showGesture(g){const n=g.type==='serve'?(S.state==='toss'?'Serve':'Overhead'):g.type[0].toUpperCase()+g.type.slice(1);$('gest').textContent=n+' '+g.power.toFixed(1)+'x';clearTimeout(gestT);gestT=setTimeout(()=>$('gest').textContent='',1200)}
+function onSide(side){you.ready=side;$('mv').textContent=side==='ready'?'Racket: ready (middle)':'Racket: '+side+' side'}
+function showGesture(g){const n=g.type==='serve'?(S.state==='toss'?'Serve':'Overhead'):g.type==='ready'?'Swing':g.type[0].toUpperCase()+g.type.slice(1);$('gest').textContent=n+' '+g.power.toFixed(1)+'x';clearTimeout(gestT);gestT=setTimeout(()=>$('gest').textContent='',1200)}
 
 let camOn=false;
 function loadScript(src){return new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.crossOrigin='anonymous';s.onload=res;s.onerror=()=>rej(new Error('Could not load '+src));document.head.appendChild(s)})}
@@ -499,12 +537,20 @@ async function startCam(){
  let busy=false;
  const loop=async()=>{if(!busy&&vid.readyState>=2){busy=true;try{await pose.send({image:vid})}catch(e){}busy=false}requestAnimationFrame(loop)};loop();
 }
+let oovSince=null;
+function outOfView(text){ // warn only after ~250 ms out of view, so one dropped frame doesn't flicker
+ const now=performance.now();if(text){if(oovSince===null)oovSince=now}else oovSince=null;
+ const show=text&&now-oovSince>250?text:'';
+ if($('oov').textContent!==show)$('oov').textContent=show;
+ $('campanel').classList.toggle('warn',!!show)}
 const camc=$('camc'),cx2=camc.getContext('2d');
 const BONES=[[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24]];
 function onPose(r){
  const W=camc.width,H=camc.height;cx2.save();cx2.scale(-1,1);cx2.drawImage(r.image,-W,0,W,H);cx2.restore();
  const L=r.poseLandmarks;
- if(!L){$('camstat').textContent='No body in view';return}
+ if(!L){$('camstat').textContent='No body in view';outOfView('Can\'t see you: step in front of the camera');return}
+ const wr=L[settings.hand===1?16:15];
+ outOfView(!wr||wr.visibility<.5||wr.x<.02||wr.x>.98||wr.y>.98?'Racket hand out of view: step back':wr.y<.02?'Racket hand too high: step back':'');
  const ok=Gest.feed(L,performance.now());$('camstat').textContent=ok?'Tracking':'Step back so shoulders show';
  const P=i=>[(1-L[i].x)*W,L[i].y*H];
  cx2.lineWidth=4;cx2.strokeStyle='rgba(255,255,255,.85)';
