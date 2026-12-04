@@ -90,6 +90,7 @@ kbd{background:#eef2ff;border-radius:5px;padding:0 6px;font-family:inherit}
       <label>Racket hand <select id="hand"><option value="1">Right</option><option value="-1">Left</option></select></label>
       <label>Swing sensitivity <input id="sens" type="range" min="0.6" max="1.8" step="0.1" aria-describedby="sensHint"></label>
       <p class="hint" id="sensHint"></p>
+      <label>CPU level <select id="diff"><option value="easy">Easy</option><option value="normal">Normal</option><option value="hard">Hard</option></select></label>
     </div>
     <div class="btns">
       <button id="bRes" class="pri" hidden>Resume</button>
@@ -123,7 +124,7 @@ const lerp=(a,b,k)=>a+(b-a)*k;
 const G=9.8, BR=0.1, HL=11.885, HW=5.485, SW=4.115, SL=6.4, DT=1/120;
 const MP='https://cdn.jsdelivr.net/npm/@mediapipe/pose@0.5.1675469404/';
 
-const settings={hand:1,sens:1,mode:'keys'};
+const settings={hand:1,sens:1,mode:'keys',diff:'normal'};
 try{Object.assign(settings,JSON.parse(localStorage.getItem('rally-club')||'{}'))}catch(e){}
 const saveSettings=()=>{try{localStorage.setItem('rally-club',JSON.stringify(settings))}catch(e){}};
 
@@ -133,7 +134,7 @@ renderer.setPixelRatio(Math.min(devicePixelRatio,2));
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 $('game').appendChild(renderer.domElement);
 const scene=new THREE.Scene();
-const camera=new THREE.PerspectiveCamera(46,1,0.1,250);
+const camera=new THREE.PerspectiveCamera(46,1,0.1,250);camera.position.set(0,4.3,20.6); // start in place, so the camera's ease-back doesn't swoop in from the origin
 function resize(){renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()}
 addEventListener('resize',resize);resize();
 
@@ -325,30 +326,38 @@ function shoot(p,tg,t,o={}){
  if(p.role==='back')p.target=homeOf(p,tg.x);
  planReceive();
 }
+// CPU levels. Only your opponents (team 1) use the chosen level; your partner Pip always plays Normal.
+// err: chance a shot is aimed out. speed: running speed. volley: chance the front CPU volleys. leave: chance a CPU lets an out ball go.
+// aimX: widest aim from the centre line. deep: depth range. pace: multiplies flight time (higher = slower ball).
+const DIFF={easy:{err:.2,speed:5.6,volley:.45,leave:.75,aimX:3.2,deep:[6.5,9.5],pace:1.18},
+ normal:{err:.08,speed:6.6,volley:.7,leave:.92,aimX:4.4,deep:[7.5,10.8],pace:1},
+ hard:{err:.03,speed:7.6,volley:.85,leave:.98,aimX:5.2,deep:[8.5,11.4],pace:.85}};
+const lvl=p=>p.team===1?(DIFF[settings.diff]||DIFF.normal):DIFF.normal;
 function planReceive(){
  const team=1-ball.lastTeam,s=side(team),sim=simulate(),f=front(team),b=back(team);S.plan=null;
  const bi=sim.findIndex(q=>q.b===1),bounce=bi>=0?sim[bi]:null;
  const out=!bounce||bounce.z*s<0||(ball.serve?!inBox(bounce,ball.box):!inCourt(bounce));
  if(!ball.serve){const c=sim.find(q=>q.b===0&&q.z*s>=4.3);
-  const chance=team===0?.45:.7;
+  const chance=team===0?.45:lvl(f).volley;
   if(c&&c.y>.35&&c.y<2.2&&Math.abs(c.x-f.pos.x)<2.8&&Math.random()<chance&&!(out&&Math.random()<.75)){
    S.plan={hitter:f,mode:'volley',pt:c};f.target={x:clamp(c.x-rside(f)*.7,-6,6),z:c.z};return}}
  let pt=null;
  if(bounce&&bounce.z*s>0){const after=sim.slice(bi+1);
   let ai=after.findIndex(q=>q.vy<=0);pt=ai>=0?after[ai]:after[after.length-1];
-  if(pt&&pt.z*s>12.6){pt=after.find(q=>q.z*s>=12.6)||pt}}
+  const deepMax=Math.min(HL+3.5,Math.max(12.6,bounce.z*s+3)); // deep balls: step back so contact is ~3 m after the bounce (max 3.5 m behind the baseline); medium balls unchanged
+  if(pt&&pt.z*s>deepMax){pt=after.find(q=>q.z*s>=deepMax)||pt}}
  if(!pt)pt=bounce||sim[sim.length-1];
- let mode=out&&!b.human&&Math.random()<.92?'leave':'ground';
+ let mode=out&&!b.human&&Math.random()<lvl(b).leave?'leave':'ground';
  const r=rside(b),rel=(pt.x-b.pos.x)*r,stroke=rel>-.4?'forehand':'backhand';
  const tx=stroke==='forehand'?pt.x-r*.75:pt.x+r*.75;
- b.target={x:clamp(tx,-7.5,7.5),z:s*clamp(Math.abs(pt.z),2,13.6)};
+ b.target={x:clamp(tx,-7.5,7.5),z:s*clamp(Math.abs(pt.z),2,HL+4)};
  S.plan={hitter:b,mode,pt,stroke};
 }
 function aiHit(h,mode){
- const s=side(h.team);let tx=rand(-4.4,4.4),tz=-s*(mode==='volley'?rand(5.5,9.5):rand(7.5,10.8));
- if(Math.random()<.08){if(Math.random()<.5)tx=(Math.sign(tx)||1)*rand(5.8,6.8);else tz=-s*rand(12.3,13.2)}
+ const s=side(h.team),L=lvl(h);let tx=rand(-L.aimX,L.aimX),tz=-s*(mode==='volley'?rand(5.5,9.5):rand(L.deep[0],L.deep[1]));
+ if(Math.random()<L.err){if(Math.random()<.5)tx=(Math.sign(tx)||1)*rand(5.8,6.8);else tz=-s*rand(12.3,13.2)}
  const rel=(ball.pos.x-h.pos.x)*rside(h);
- shoot(h,{x:tx,z:tz},mode==='volley'?rand(.9,1.15):rand(1.15,1.5),{stroke:rel>=0?'forehand':'backhand',power:1.4});
+ shoot(h,{x:tx,z:tz},(mode==='volley'?rand(.9,1.15):rand(1.15,1.5))*L.pace,{stroke:rel>=0?'forehand':'backhand',power:1.4});
 }
 function serveHit(power){
  if(ball.pos.y<1.3){feedback('Too late');startSwing(you,'serve');sfx.whoosh();return}
@@ -427,7 +436,7 @@ function step(dt){
     if(okB&&Math.abs(ball.pos.x-h.pos.x)<1.6&&ball.pos.y<2.6&&ball.pos.y>.15)aiHit(h,pl.mode);else pl.mode='leave'}}
  }
  if(S.state==='rally'||S.state==='between')for(const p of players){
-  const dx=p.target.x-p.pos.x,dz=p.target.z-p.pos.z,d=Math.hypot(dx,dz),sp=(p.human?8:6.6)*dt;
+  const dx=p.target.x-p.pos.x,dz=p.target.z-p.pos.z,d=Math.hypot(dx,dz),sp=(p.human?8:lvl(p).speed)*dt;
   if(d>.01){const k=Math.min(1,sp/d);p.pos.x+=dx*k;p.pos.z+=dz*k}p.speed=d>.05?1:0}
  else players.forEach(p=>p.speed=0);
 }
@@ -459,7 +468,8 @@ function animate(dt,t){
  }
  ballM.position.copy(ball.pos);ballSh.position.set(ball.pos.x,.012,ball.pos.z);const sc=clamp(1.2-ball.pos.y*.15,.5,1.2);ballSh.scale.set(sc,sc,1);
  const cx=lerp(camera.position.x,you.pos.x*.45+ball.pos.x*.12,.05);
- camera.position.set(cx,4.3,20.6);camera.lookAt(cx*.55,.4,-2.5);
+ const cz=lerp(camera.position.z,Math.max(20.6,you.pos.z+7.4),.05); // ease back when you go deep so your feet stay in view
+ camera.position.set(cx,4.3,cz);camera.lookAt(cx*.55,.4,-2.5);
  cheerAmt=Math.max(0,cheerAmt-dt*.45);updateCrowd(t);
  if(msgTimer>0){msgTimer-=dt;if(msgTimer<=0)$('msg').classList.remove('on')}
  if(fbTimer>0){fbTimer-=dt;if(fbTimer<=0)$('fb').classList.remove('on')}
@@ -571,7 +581,8 @@ addEventListener('keydown',e=>{
 });
 
 /* ---------- menu ---------- */
-$('hand').value=String(settings.hand);$('sens').value=settings.sens;
+$('hand').value=String(settings.hand);$('sens').value=settings.sens;$('diff').value=DIFF[settings.diff]?settings.diff:'normal';
+$('diff').onchange=e=>{settings.diff=e.target.value;saveSettings()};
 $('hand').onchange=e=>{settings.hand=+e.target.value;saveSettings();makeMesh(you)};
 function sensHint(){const v=settings.sens;$('sensHint').textContent=v.toFixed(1)+': '+(v<.9?'Big, fast swings only. Lower it if swings fire on their own.':v<=1.2?'A quick, full swing. Start here.':'Gentle swings count. Raise it if swings are missed.')}
 sensHint();

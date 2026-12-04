@@ -22,7 +22,8 @@ A browser tennis game in the spirit of Wii Sports Tennis: doubles, 1 human + 3 C
 3. **Physics:** fixed step 1/120 s, g = 9.8, bounce restitution 0.7 vertical / 0.8 horizontal, net collision at z=0 (height 0.914 centre to 1.07 at posts).
 4. **Shots:** `shoot(player, target, flightTime, opts)` solves the launch velocity to land on a target, raising flight time until the ball clears the net.
 5. **Rules (`onBounce`):** serve must land in the diagonal box (fault/double fault); a bounce on the hitter's own side = net; first bounce out = point to receiver; second bounce = point to hitter.
-6. **AI:** `planReceive()` simulates the ball forward (`simulate()`) and picks the receiver: front player volley (Pip 45%, Tess 70%) or back player at the post-bounce apex (capped at the baseline). AI leaves balls it predicts are out (92%). `aiHit()` aims at random court targets with an 8% error rate. Bots trigger when the ball crosses their hit z.
+6. **AI:** `planReceive()` simulates the ball forward (`simulate()`) and picks the receiver: front player volley (Pip 45%, Tess 70%) or back player at the post-bounce apex, capped at max(12.6, bounce + 3 m) and never more than 3.5 m behind the baseline, so deep balls get room after the bounce (2026-12-04). The camera eases back (z = max(20.6, you.z + 7.4)) to keep your feet in view. AI leaves balls it predicts are out (92%). `aiHit()` aims at random court targets with an 8% error rate. Bots trigger when the ball crosses their hit z.
+   - **CPU level (2026-12-04):** `DIFF` table (easy / normal / hard) chosen in the menu (`settings.diff`). Only opponents (team 1) use it via `lvl(p)`; Pip always plays normal. Knobs: error rate, run speed, front-CPU volley chance, out-ball leave rate, aim width, depth, ball pace.
 7. **Human hit (`humanHit`):** window dz = ball.z - player.z in [-2.4, 0.9]. Timing e = (dz+0.5)/1.2 sets direction (early = cross-court pull). Power 1–2.4 from swing speed sets depth and pace. A gesture on the wrong side gives a weak floater.
 8. **Serve:** raise a hand (or Space) to toss, ball apex ~2.88 m; swing quality is distance from the apex and sets aim noise; a poor serve can hit the net.
 9. **Gesture classifier (`Gest.feed`):** works in shoulder-width units (widest recent shoulder width, relaxing 0.02/s) relative to the hip centre (shoulder centre if hips are hidden), with the racket side fixed by handedness (raw camera image, `sideSign = -hand`), so a backhand shoulder turn doesn't distort it, using the racket-hand wrist (MediaPipe 16 right / 15 left). Only the racket hand is ever tracked; hand knuckle points were tried and dropped as too jittery (2026-12-04). `s` = lateral position toward the racket side, `h` = height above the shoulder line. Velocity is taken over ~140 ms.
@@ -44,5 +45,5 @@ A browser tennis game in the spirit of Wii Sports Tennis: doubles, 1 human + 3 C
 ## Next steps / ideas
 - Tune the gesture classifier on a real webcam; add a calibration screen (measure the user's swing speed).
 - Latency compensation: shift the human hit window later or buffer early swings.
-- Best of 3 games / tiebreak; CPU difficulty setting.
+- Best of 3 games / tiebreak.
 - Ball trail, crowd ambience variation, smoother character animation.
