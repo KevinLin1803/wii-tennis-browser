@@ -9,7 +9,7 @@
 <style>
 :root{--blue:#2f6bff;--coral:#ff6a4d;--ink:#14213d;--panel:rgba(255,255,255,.93);--ball:#d7f23a}
 *{box-sizing:border-box}
-html,body{margin:0;height:100%;overflow:hidden;background:#9fd3ff;font-family:Fredoka,system-ui,sans-serif;color:var(--ink);user-select:none}
+html,body{margin:0;height:100%;overflow:hidden;background:#b9dfe1;font-family:Fredoka,system-ui,sans-serif;color:var(--ink);user-select:none}
 #game{position:fixed;inset:0}
 .score{position:fixed;top:16px;left:16px;background:var(--panel);border-radius:14px;padding:8px 14px;box-shadow:0 6px 20px rgba(0,0,0,.18);min-width:260px}
 .row{display:flex;align-items:center;gap:10px;font-weight:600;font-size:18px;line-height:1.7}
@@ -29,6 +29,10 @@ html,body{margin:0;height:100%;overflow:hidden;background:#9fd3ff;font-family:Fr
 .campanel.warn{outline:4px solid var(--coral);outline-offset:-2px}
 #side{position:fixed;top:50%;font-size:34px;font-weight:700;color:#fff;-webkit-text-stroke:3px var(--blue);paint-order:stroke;opacity:0;transition:opacity .15s;pointer-events:none}
 #side.on{opacity:.95}
+#replay{position:fixed;top:16px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:999px;padding:6px 18px 6px 34px;font-size:20px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;box-shadow:0 6px 20px rgba(0,0,0,.18);opacity:0;transition:opacity .2s;pointer-events:none}
+#replay::before{content:'';position:absolute;left:14px;top:50%;width:10px;height:10px;margin-top:-5px;border-radius:50%;background:var(--coral);animation:rpBlink 1s steps(2) infinite}
+#replay.on{opacity:1}
+@keyframes rpBlink{50%{opacity:0}}
 .campanel{position:fixed;right:16px;bottom:16px;width:256px;background:var(--panel);border-radius:14px;padding:8px;box-shadow:0 6px 20px rgba(0,0,0,.18)}
 .campanel canvas{display:block;width:240px;height:180px;border-radius:9px;background:#14213d}
 .camstat{display:flex;justify-content:space-between;font-size:14px;padding:6px 2px 0}
@@ -57,6 +61,28 @@ details ul{padding-left:20px;margin:8px 0}
 .err{color:#c0392b;font-size:14px;margin:12px 0 0}
 .err:empty{display:none}
 kbd{background:#eef2ff;border-radius:5px;padding:0 6px;font-family:inherit}
+
+:root{--ink:#193f33;--panel:#faf7e9;--ball:#e1eb68}
+body,select,input[type=range],.btns button,#menuBtn{font-family:"Avenir Next",Avenir,system-ui,sans-serif}
+.ov{background:rgba(17,52,41,.34);backdrop-filter:blur(2px)}
+.card{background:var(--panel);border:1px solid #d4d9be;border-top:6px solid #355e47;border-radius:8px;padding:26px 30px}
+.card h1{font:italic 600 clamp(44px,7vw,65px)/1 Georgia,serif;letter-spacing:-.055em;color:#234d39}
+.card h1 span{color:#597444}
+.tag{color:#496254;margin:10px 0 20px}
+.opts{border-block:1px solid #c6ceb9;padding:16px 0}
+select{background:#fffdf2;color:var(--ink);border:1px solid #a5b39a;border-radius:5px;padding:3px 8px}
+input[type=range]{accent-color:#386546}
+.btns button{background:transparent;color:#254f39;border:1px solid #557252;border-radius:5px}
+.btns button.pri{background:#254f39;color:#fffbe9}
+.score,#menuBtn,#hint,#replay{background:#204837;color:#faf7e8;border:1px solid #789178;border-radius:6px;box-shadow:0 3px 10px #18332330}
+.score{min-width:min(230px,57vw);padding:6px 13px}
+.score .row{line-height:1.5;font-size:15px}
+.pts{color:#e5edac;font-family:Georgia,serif}
+.call{border-color:#ffffff38}
+#hint{font-size:15px;max-width:92vw;text-align:center;white-space:normal}
+#res,#gest{color:#366744}
+#side{-webkit-text-stroke-color:#234d39}
+kbd{background:#e1e9d6}
 </style>
 </head>
 <body>
@@ -71,6 +97,7 @@ kbd{background:#eef2ff;border-radius:5px;padding:0 6px;font-family:inherit}
 <div id="msg"></div>
 <div id="fb"></div>
 <div id="side"></div>
+<div id="replay">Replay</div>
 <div id="hint"></div>
 <div id="oov" role="status" aria-live="polite"></div>
 
@@ -114,6 +141,8 @@ kbd{background:#eef2ff;border-radius:5px;padding:0 6px;font-family:inherit}
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/SkeletonUtils.js"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -134,12 +163,12 @@ renderer.setPixelRatio(Math.min(devicePixelRatio,2));
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 $('game').appendChild(renderer.domElement);
 const scene=new THREE.Scene();
-const camera=new THREE.PerspectiveCamera(46,1,0.1,250);camera.position.set(0,4.3,20.6); // start in place, so the camera's ease-back doesn't swoop in from the origin
+const camera=new THREE.PerspectiveCamera(25,1,0.1,250);camera.position.set(0,7.6,25.5); // start in place, so the camera's ease-back doesn't swoop in from the origin
 function resize(){renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()}
 addEventListener('resize',resize);resize();
 
 const skyC=document.createElement('canvas');skyC.width=4;skyC.height=256;
-{const x=skyC.getContext('2d'),g=x.createLinearGradient(0,0,0,256);g.addColorStop(0,'#3b86ff');g.addColorStop(.55,'#9fd3ff');g.addColorStop(1,'#eaf7ff');x.fillStyle=g;x.fillRect(0,0,4,256)}
+{const x=skyC.getContext('2d'),g=x.createLinearGradient(0,0,0,256);g.addColorStop(0,'#82bed1');g.addColorStop(.55,'#b9dfe1');g.addColorStop(1,'#edf3d8');x.fillStyle=g;x.fillRect(0,0,4,256)}
 scene.background=new THREE.CanvasTexture(skyC);
 scene.fog=new THREE.Fog(0xd6eeff,55,140);
 scene.add(new THREE.HemisphereLight(0xffffff,0x5d7d55,0.7));
@@ -149,43 +178,121 @@ scene.add(sun);
 
 const mat=c=>new THREE.MeshLambertMaterial({color:c});
 function flat(w,h,c,x,y,z){const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),mat(c));m.rotation.x=-Math.PI/2;m.position.set(x,y,z);m.receiveShadow=true;scene.add(m);return m}
-// Synthetic grass: fine turf grain with faint sand-infill specks and soft lengthwise brushing bands
-function turfTex(base,rx,rz){const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');
- x.fillStyle=base;x.fillRect(0,0,256,256);
- for(let y=0;y<256;y+=64){x.fillStyle='rgba(255,255,255,.035)';x.fillRect(0,y,256,32)}
- for(let i=0;i<14000;i++){const r=Math.random();x.fillStyle=r<.45?'rgba(0,30,0,.12)':r<.9?'rgba(190,255,170,.08)':'rgba(214,190,140,.18)';x.fillRect(Math.random()*256,Math.random()*256,1,r<.9?2:1)}
- const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rx,rz);t.anisotropy=renderer.capabilities.getMaxAnisotropy();return t}
-const turf=(m,base,rx,rz)=>{m.material=new THREE.MeshLambertMaterial({map:turfTex(base,rx,rz)});return m};
-flat(260,260,0x5a9a52,0,0,0);
-turf(flat(19,38,0,0,.003,0),'#2f7339',6,12);
-turf(flat(HW*2,HL*2,0,0,.006,0),'#3f9146',4,8);
-const lineM=mat(0xffffff),LW=.06;
-function line(x1,z1,x2,z2){const v=x1===x2,L=Math.abs(v?z2-z1:x2-x1)+LW;const m=new THREE.Mesh(new THREE.PlaneGeometry(v?LW:L,v?L:LW),lineM);m.rotation.x=-Math.PI/2;m.position.set((x1+x2)/2,.009,(z1+z2)/2);m.receiveShadow=true;scene.add(m)}
+const venueStart=scene.children.length;
+// Mowing bands run the length of the grass court and its runoff.
+function grassTexture(greens=['#80A150','#8DAE5F']){
+ const c=document.createElement('canvas');c.width=c.height=512;const ctx=c.getContext('2d');
+
+ for(let band=0;band<12;band++){
+  ctx.fillStyle=greens[band%2];ctx.fillRect(band*512/12,0,512/12+1,512);
+ }
+ for(let i=0;i<36000;i++){
+  const x=Math.random()*512,y=Math.random()*512;
+  ctx.fillStyle=i%2?'rgba(224,240,157,.12)':'rgba(36,70,29,.12)';
+  ctx.fillRect(x,y,1,1+Math.random()*2);
+ }
+ const texture=new THREE.CanvasTexture(c);
+ texture.wrapT=THREE.RepeatWrapping;texture.repeat.y=4;
+ texture.anisotropy=renderer.capabilities.getMaxAnisotropy();
+ return texture;
+}
+flat(260,260,0x5a8b42,0,0,0);
+const grass=flat(19,38,0xffffff,0,.003,0);
+grass.material.map=grassTexture();
+const lineM=new THREE.MeshBasicMaterial({color:0xfffdf4,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
+const LW=.06;
+function line(x1,z1,x2,z2){
+ const alongCourt=x1===x2;
+ const baseline=!alongCourt && Math.abs(z1)===HL;
+ const width=alongCourt?LW:(baseline ? .17 : .105);
+ const length=Math.hypot(x2-x1,z2-z1)+LW;
+ const geometry=new THREE.PlaneGeometry(alongCourt?width:length,alongCourt?length:width);
+ const marking=new THREE.Mesh(geometry,lineM);
+ marking.rotation.x=-Math.PI/2;
+ marking.position.set((x1+x2)/2,.014,(z1+z2)/2);
+ scene.add(marking);
+}
 for(const s of[-1,1]){line(-HW,s*HL,HW,s*HL);line(s*HW,-HL,s*HW,HL);line(s*SW,-HL,s*SW,HL);line(-SW,s*SL,SW,s*SL);line(0,s*HL,0,s*(HL-.25))}
 line(0,-SL,0,SL);
 
-// net
-for(const x of[-6.4,6.4]){const p=new THREE.Mesh(new THREE.CylinderGeometry(.05,.05,1.07,10),mat(0x1d2b3a));p.position.set(x,.535,0);p.castShadow=true;scene.add(p)}
-{const c=document.createElement('canvas');c.width=64;c.height=64;const x=c.getContext('2d');x.strokeStyle='rgba(15,20,28,.9)';x.lineWidth=2;
- for(let i=0;i<=64;i+=8){x.beginPath();x.moveTo(i,0);x.lineTo(i,64);x.stroke();x.beginPath();x.moveTo(0,i);x.lineTo(64,i);x.stroke()}
- const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(64,5);
- const n=new THREE.Mesh(new THREE.PlaneGeometry(12.8,.92),new THREE.MeshBasicMaterial({map:t,transparent:true,side:THREE.DoubleSide,depthWrite:false}));n.position.set(0,.46,0);scene.add(n);
- const tape=new THREE.Mesh(new THREE.BoxGeometry(12.8,.07,.03),mat(0xffffff));tape.position.set(0,.93,0);tape.castShadow=true;scene.add(tape)}
+// Build the tape and mesh against the same height profile used for ball collisions.
+const NET_HALF=6.4;
+const netHeight=x=>.914+Math.min(1,Math.abs(x)/NET_HALF)*.156;
+function makeNet(){
+ const width=2*NET_HALF;
+ const postMat=mat(0x426353),capMat=mat(0xe2ebd6);
+ for(const x of [-NET_HALF,NET_HALF]){
+  const post=new THREE.Mesh(new THREE.CylinderGeometry(.061,.077,1.07,12),postMat);
+  post.position.set(x,.535,0);post.castShadow=true;scene.add(post);
+  const cap=new THREE.Mesh(new THREE.CylinderGeometry(.068,.068,.04,12),capMat);
+  cap.position.set(x,1.07,0);scene.add(cap);
+ }
+ const c=document.createElement('canvas');c.width=c.height=32;const ctx=c.getContext('2d');
+ ctx.fillStyle='rgba(22,33,19,.93)';
+ ctx.fillRect(0,0,32,2);ctx.fillRect(0,0,2,32);
+ const weave=new THREE.CanvasTexture(c);
+ weave.wrapS=weave.wrapT=THREE.RepeatWrapping;weave.repeat.set(200,15);
+ weave.anisotropy=renderer.capabilities.getMaxAnisotropy();
+ const mesh=new THREE.PlaneGeometry(width,1,32,1);
+ const points=mesh.attributes.position;
+ for(let i=0;i<points.count;i++){
+  points.setY(i,points.getY(i)>0?netHeight(points.getX(i))-.045:.025);
+ }
+ const cords=new THREE.Mesh(mesh,new THREE.MeshBasicMaterial({
+  map:weave,transparent:true,side:THREE.DoubleSide,depthWrite:false
+ }));
+ scene.add(cords);
+ const band=new THREE.BoxGeometry(width,.055,.037,32,1,1);
+ const edge=band.attributes.position;
+ for(let i=0;i<edge.count;i++)edge.setY(i,edge.getY(i)+netHeight(edge.getX(i))-.0275);
+ band.computeVertexNormals();
+ const tape=new THREE.Mesh(band,mat(0xfff8df));tape.castShadow=true;scene.add(tape);
+}
+makeNet();
 
 // ad boards
 function board(txt,bg,w,x,z,ry){const c=document.createElement('canvas');c.width=512;c.height=64;const g=c.getContext('2d');g.fillStyle=bg;g.fillRect(0,0,512,64);g.fillStyle='#fff';g.font='700 40px Fredoka, sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(txt,256,34);
  const m=new THREE.Mesh(new THREE.BoxGeometry(w,.85,.12),[mat(bg),mat(bg),mat(bg),mat(bg),new THREE.MeshLambertMaterial({map:new THREE.CanvasTexture(c)}),mat(bg)]);m.position.set(x,.43,z);m.rotation.y=ry;m.castShadow=true;scene.add(m)}
-for(let i=-2;i<=2;i++)board(i%2?'SPIN & CO':'RALLY CLUB',i%2?'#ff6a4d':'#2f6bff',5.4,i*5.5,-(HL+6.2),0);
-for(const s of[-1,1])for(let i=-2;i<=2;i++)board(i%2?'RALLY CLUB':'TOPSPIN WATER',i%2?'#2f6bff':'#14213d',5.4,s*(HW+4.8),i*5.8,-s*Math.PI/2);
+for(const s of[-1,1])for(let i=-2;i<=2;i++)board(i%2?'RALLY CLUB':'TOPSPIN WATER',i%2?'#54765c':'#214d43',5.4,s*(HW+4.8),i*5.8,-s*Math.PI/2);
 
 // stands + crowd
 const crowd=[];
 {const stM=mat(0x8d98aa);
  for(const s of[-1,1])for(let r=0;r<7;r++){const x=s*(11.2+r*.95),h=.5+r*.5;const st=new THREE.Mesh(new THREE.BoxGeometry(.95,h,30),stM);st.position.set(x,h/2,0);st.receiveShadow=true;scene.add(st);
   for(let z=-14.4;z<=14.4;z+=.72)if(Math.random()<.85)crowd.push([x+rand(-.08,.08),h,z+rand(-.1,.1)])}
- for(let r=0;r<7;r++){const z=-(19+r*.95),h=.5+r*.5;const st=new THREE.Mesh(new THREE.BoxGeometry(24,h,.95),stM);st.position.set(0,h/2,z);st.receiveShadow=true;scene.add(st);
+ for(let r=0;r<3;r++){const z=-(19+r*.95),h=.5+r*.5;const st=new THREE.Mesh(new THREE.BoxGeometry(24,h,.95),stM);st.position.set(0,h/2,z);st.receiveShadow=true;scene.add(st);
   for(let x=-11.6;x<=11.6;x+=.72)if(Math.random()<.85)crowd.push([x+rand(-.1,.1),h,z+rand(-.08,.08)])}
- const wall=new THREE.Mesh(new THREE.BoxGeometry(60,8,1),mat(0x23466e));wall.position.set(0,4,-27);scene.add(wall);}
+}
+// Park perimeter and a low clubhouse behind the far baseline.
+function parkBox(x,y,z,w,h,d,color){
+ const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(color));
+ mesh.position.set(x,y,z);mesh.receiveShadow=true;scene.add(mesh);return mesh;
+}
+parkBox(0,1.2,-18.65,28,2.4,.28,0x345e40);
+parkBox(-4,2.1,-33,22,4.2,5,0xe7dfbc);
+parkBox(-4,2.6,-30.45,20,1.65,.12,0x43696a);
+for(let i=0;i<=8;i++)parkBox(-14+i*2.5,2.6,-30.27,.16,1.8,.15,0xf4edce);
+for(const sign of [-1,1]){
+ const roof=parkBox(-4,4.78,-33+sign*1.6,23,.22,3.6,0x476d65);
+ roof.rotation.x=sign*.29;
+}
+const treePositions=[];
+for(let i=0;i<30;i++)treePositions.push([-68+i*4.8,-42-3*Math.sin(i*2.1)]);
+for(const side of [-1,1])for(let i=0;i<14;i++)treePositions.push([side*(24+2*Math.sin(i)), -32+i*5]);
+const trunks=new THREE.InstancedMesh(new THREE.CylinderGeometry(.28,.42,1,7),mat(0x715c43),treePositions.length);
+const crowns=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,1),mat(0xffffff),treePositions.length*3);
+const treePart=new THREE.Object3D(),leafTint=new THREE.Color();
+treePositions.forEach(([x,z],i)=>{
+ const h=6+2*Math.sin(i*2.4);
+ treePart.position.set(x,h/2,z);treePart.scale.set(1,h,1);treePart.updateMatrix();trunks.setMatrixAt(i,treePart.matrix);
+ for(let j=0;j<3;j++){
+  treePart.position.set(x+(j-1)*1.65,h+(j===1?2:0),z+Math.sin(i+j));
+  treePart.scale.set(2.9,3.4+.6*Math.cos(i+j),2.7);treePart.rotation.y=i+j;treePart.updateMatrix();
+  crowns.setMatrixAt(i*3+j,treePart.matrix);
+  crowns.setColorAt(i*3+j,leafTint.setHex([0x528050,0x678e53,0x779954,0x426e52][(i+j)%4]));
+ }
+});
+scene.add(trunks,crowns);
 const bodyGeo=new THREE.BoxGeometry(.38,.55,.3);bodyGeo.translate(0,.275,0);
 const headGeo=new THREE.SphereGeometry(.14,8,6);headGeo.translate(0,.68,0);
 const crowdB=new THREE.InstancedMesh(bodyGeo,new THREE.MeshLambertMaterial(),crowd.length);
@@ -201,6 +308,7 @@ function updateCrowd(t){if(cheerAmt<=0.001)return;const m=new THREE.Matrix4();
  crowd.forEach((p,i)=>{const y=p[1]+Math.max(0,Math.sin(t*13+crowdPh[i]))*.28*cheerAmt;m.makeTranslation(p[0],y,p[2]);crowdB.setMatrixAt(i,m);crowdH.setMatrixAt(i,m)});
  crowdB.instanceMatrix.needsUpdate=crowdH.instanceMatrix.needsUpdate=true}
 
+const fallbackVenue=scene.children.slice(venueStart);
 // umpire chair
 {const g=new THREE.Group();const wood=mat(0xe8e8e8);
  for(const[x,z]of[[-.3,-.3],[.3,-.3],[-.3,.3],[.3,.3]]){const l=new THREE.Mesh(new THREE.BoxGeometry(.07,1.8,.07),wood);l.position.set(x,.9,z);l.castShadow=true;g.add(l)}
@@ -211,6 +319,16 @@ function updateCrowd(t){if(cheerAmt<=0.001)return;const m=new THREE.Matrix4();
  g.position.set(-7.3,0,0);scene.add(g)}
 
 /* ---------- players ---------- */
+function makeHead(o){ // shared by the procedural players and the Mii bodies (a Mii head is a separate mesh from its body)
+ const skin=mat(o.skin),cast=m=>{m.castShadow=true;return m};
+ const head=new THREE.Group();
+ head.add(cast(new THREE.Mesh(new THREE.SphereGeometry(.2,18,14),skin)));
+ const hair=new THREE.Mesh(new THREE.SphereGeometry(.212,18,12,0,Math.PI*2,0,Math.PI*.42),mat(o.hair));hair.rotation.x=-.3;head.add(hair);
+ const band=new THREE.Mesh(new THREE.TorusGeometry(.2,.032,6,22),mat(o.band));band.rotation.x=Math.PI/2-.3;band.position.set(0,.06,-.02);head.add(band);
+ for(const s of[-1,1]){const e=new THREE.Mesh(new THREE.SphereGeometry(.028,8,6),mat(0x14213d));e.position.set(s*.075,.01,.18);head.add(e)}
+ const nose=new THREE.Mesh(new THREE.SphereGeometry(.03,8,6),skin);nose.position.set(0,-.04,.2);head.add(nose);
+ return head;
+}
 function buildPlayer(o){
  const g=new THREE.Group(),skin=mat(o.skin),shirt=mat(o.shirt);const cast=m=>{m.castShadow=true;return m};const h=o.hand;
  const legs=[];
@@ -220,12 +338,7 @@ function buildPlayer(o){
  const shorts=cast(new THREE.Mesh(new THREE.CylinderGeometry(.2,.23,.24,12),mat(o.shorts)));shorts.position.y=.86;g.add(shorts);
  const torso=cast(new THREE.Mesh(new THREE.CylinderGeometry(.21,.2,.5,12),shirt));torso.position.y=1.2;g.add(torso);
  const top=cast(new THREE.Mesh(new THREE.SphereGeometry(.21,14,8,0,Math.PI*2,0,Math.PI/2),shirt));top.position.y=1.45;g.add(top);
- const head=new THREE.Group();head.position.y=1.76;g.add(head);
- head.add(cast(new THREE.Mesh(new THREE.SphereGeometry(.2,18,14),skin)));
- const hair=new THREE.Mesh(new THREE.SphereGeometry(.212,18,12,0,Math.PI*2,0,Math.PI*.42),mat(o.hair));hair.rotation.x=-.3;head.add(hair);
- const band=new THREE.Mesh(new THREE.TorusGeometry(.2,.032,6,22),mat(o.band));band.rotation.x=Math.PI/2-.3;band.position.set(0,.06,-.02);head.add(band);
- for(const s of[-1,1]){const e=new THREE.Mesh(new THREE.SphereGeometry(.028,8,6),mat(0x14213d));e.position.set(s*.075,.01,.18);head.add(e)}
- const nose=new THREE.Mesh(new THREE.SphereGeometry(.03,8,6),skin);nose.position.set(0,-.04,.2);head.add(nose);
+ const head=makeHead(o);head.position.y=1.76;g.add(head);
  const off=new THREE.Group();off.position.set(h*.27,1.42,0);g.add(off);
  const oa=cast(new THREE.Mesh(new THREE.CylinderGeometry(.055,.05,.58,8),skin));oa.position.y=-.29;off.add(oa);
  const yaw=new THREE.Group();yaw.position.set(-h*.27,1.42,0);g.add(yaw);
@@ -237,12 +350,164 @@ function buildPlayer(o){
  g.rotation.y=o.team===0?Math.PI:0;
  return{g,legs,yaw,pitch,off,head};
 }
+/* Mii bodies (models/mii/{male,female}Body.glb, built from the Wii Mii FBX
+   files by blender/mii/build_mii.py). Each GLB is a set of rigid parts
+   (torso, neck, shorts/skirt, armL, armR, legL, legR) in metres, Y-up,
+   face toward +Z, arms in T-pose - so the same yaw/pitch + leg pivots the
+   procedural players use drive them here, with the part geometry offset
+   back from its pivot. Part materials are re-tinted per player. */
+const MII_SCALE=1.15,MII_SHOULDER_Y=1.02,MII_HIP_Y=.55,MII_HEAD_Y=1.38;
+function buildMiiPlayer(o,tpl){
+ const g=new THREE.Group(),h=o.hand,skin=mat(o.skin),shirt=mat(o.shirt),shortsM=mat(o.shorts);
+ const cast=m=>{m.castShadow=true;return m};
+ const parts={};
+ tpl.clone(true).traverse(n=>{if(n.isMesh){parts[n.name]=cast(n);n.material=(n.name==='torso'?shirt:(n.name==='shorts'||n.name==='skirt'?shortsM:skin))}});
+ for(const n of['torso','neck','shorts','skirt'])if(parts[n])g.add(parts[n]);
+ const legs=[];
+ for(const s of[-1,1]){const part=s<0?parts.legR:parts.legL;if(!part)continue;
+  const lg=new THREE.Group();lg.position.set(s*.08,MII_HIP_Y,0);
+  part.position.set(-s*.08,-MII_HIP_Y,0);lg.add(part);g.add(lg);legs.push(lg)}
+ const racketPart=h===1?parts.armR:parts.armL,offPart=h===1?parts.armL:parts.armR;
+ const shX=-h*.14;
+ const yaw=new THREE.Group();yaw.position.set(shX,MII_SHOULDER_Y,0);g.add(yaw);
+ const pitch=new THREE.Group();yaw.add(pitch);
+ if(racketPart){racketPart.position.set(-shX,-MII_SHOULDER_Y,0);pitch.add(racketPart)}
+ const handle=cast(new THREE.Mesh(new THREE.CylinderGeometry(.02,.02,.26,6),mat(0x222222)));handle.rotation.z=Math.PI/2;handle.position.x=-h*.55;pitch.add(handle);
+ const rim=cast(new THREE.Mesh(new THREE.TorusGeometry(.13,.018,6,22),mat(o.racket)));rim.scale.set(1.3,1,1);rim.position.x=-h*.78;pitch.add(rim);
+ const str=new THREE.Mesh(new THREE.CircleGeometry(.125,20),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.35,side:THREE.DoubleSide}));str.scale.set(1.3,1,1);str.position.copy(rim.position);pitch.add(str);
+ const off=new THREE.Group();off.position.set(h*.14,MII_SHOULDER_Y,0);g.add(off);
+ const offRest=new THREE.Group();offRest.rotation.z=-h*Math.PI/2;off.add(offRest); // T-pose arm -> hanging down
+ if(offPart){offPart.position.set(-h*.14,-MII_SHOULDER_Y,0);offRest.add(offPart)}
+ const head=makeHead(o);head.position.y=MII_HEAD_Y;g.add(head);
+ g.rotation.y=o.team===0?Math.PI:0;
+ g.scale.setScalar(MII_SCALE);
+ return{g,legs,yaw,pitch,off,head};
+}
+const faceInk=Object.fromEntries(['eye','brow','mouth'].map(type=>[type,new THREE.MeshBasicMaterial({
+ map:new THREE.TextureLoader().load('models/face-'+type+'.png'),transparent:true,depthWrite:false,side:THREE.DoubleSide
+})]));
+let downloadedRacket;
+function fitRacket(model){
+ const grip=model.getObjectByName('Racket_grip');
+ if(!grip || !grip.skeleton)return;
+ const skeleton=grip.skeleton;
+ const boneIndex=grip.geometry.attributes.skinIndex.getX(0);
+ const mount=new THREE.Group();
+ mount.position.set(-.31,.81,.10);
+ mount.rotation.set(.12,0,.39);
+ mount.scale.setScalar(11.3);
+ mount.rotateY(Math.PI/2);
+ mount.applyMatrix4(skeleton.boneInverses[boneIndex]);
+ mount.add(THREE.SkeletonUtils.clone(downloadedRacket));
+ model.traverse(n=>{if(n.name.startsWith('Racket_'))n.visible=false});
+ skeleton.bones[boneIndex].add(mount);
+}
+const tennisContact={Forehand:8/30,Backhand:8/30,Serve:20/30};
+const tennisClips=['Idle','RunForward','LateralRecovery',...Object.keys(tennisContact)];
+function buildTennisPlayer(o,tpl){
+ const g=new THREE.Group(),model=THREE.SkeletonUtils.clone(tpl.scene);
+ const colours={Tennis_shirt:o.shirt,Rounded_pelvis:o.shorts,Head:o.skin,Nose:o.skin,
+  Hair:o.hair,Racket_frame:o.racket,Racket_shaft:o.racket};
+ model.traverse(n=>{
+  if(!n.isMesh)return;
+  n.castShadow=true;
+  const colour=n.name.startsWith('Floating_hand')?o.skin:colours[n.name];
+  if(colour!==undefined){n.material=n.material.clone();n.material.color.setHex(colour)}
+ });
+ const face=model.getObjectByName('Head');
+ if(face && face.skeleton){
+  const skeleton=face.skeleton, index=face.geometry.attributes.skinIndex.getX(0);
+  model.traverse(n=>{if(n.isMesh && (/^Eye/.test(n.name)||n.name==='Mouth'))n.visible=false});
+  function feature(type,x,y,z,w,h,mirror){
+   const decal=new THREE.Mesh(new THREE.PlaneGeometry(w,h),faceInk[type]);
+   decal.position.set(x,y,z);
+   decal.rotation.y=x*2.4;
+   decal.scale.x=mirror?-1:1;
+   decal.applyMatrix4(skeleton.boneInverses[index]);
+   skeleton.bones[index].add(decal);
+  }
+  for(const side of [-1,1]){
+   feature('eye',side*.088,1.455,.245,.092,.061,side===1);
+   feature('brow',side*.09,1.52,.244,.103,.047,side===1);
+  }
+  feature('mouth',0,1.238,.235,.116,.055,false);
+ }
+ model.traverse(part=>{
+  if(!['Hair','Tennis_shirt','Head','Nose'].includes(part.name))return;
+  const hair=part.name==='Hair',shirt=part.name==='Tennis_shirt';
+  part.material=new THREE.MeshPhongMaterial({color:part.material.color,
+   specular:hair?0x56504b:shirt?0x292624:0x191511,
+   shininess:hair?14:shirt?9:17,skinning:part.isSkinnedMesh});
+ });
+ if(downloadedRacket) fitRacket(model);
+ // The exported character faces +Z with its right hand at -X.
+ model.scale.x=o.hand;
+ g.add(model);g.rotation.y=o.team===0?Math.PI:0;
+ const mixer=new THREE.AnimationMixer(model);
+ const actions=Object.fromEntries(tpl.animations.map(clip=>[clip.name,mixer.clipAction(clip)]));
+ return{g,mixer,actions,action:null,animationKey:null};
+}
+function playTennis(m,key,name,{time=0,rate=1,loop=false,fade=0}={}){
+ if(m.animationKey===key)return;
+ const previous=m.action,action=m.actions[name];
+ if(previous&&previous!==action){
+  if(fade)previous.fadeOut(fade);else previous.stop();
+ }
+ action.reset();
+ action.setLoop(loop?THREE.LoopRepeat:THREE.LoopOnce,loop?Infinity:1);
+ action.clampWhenFinished=!loop;
+ action.time=time;
+ action.timeScale=rate;
+ action.play();
+ if(fade&&previous&&previous!==action)action.fadeIn(fade);
+ m.action=action;m.animationKey=key;
+}
+function animateTennis(p,dt){
+ const m=p.mesh,plan=S.plan;
+ const approaching=plan?.hitter===p&&plan.mode==='ground'&&ball.live&&ball.lastTeam!==p.team&&
+  ball.bounces===1&&Math.abs(ball.vel.z)>.01;
+ const untilContact=approaching?(plan.pt.z-ball.pos.z)/ball.vel.z:Infinity;
+ if(p.swing){
+  const name=p.swing.type==='serve'?'Serve':p.swing.type==='backhand'?'Backhand':'Forehand';
+  // Gameplay has already struck the ball, so show the contact pose immediately.
+  const time=tennisContact[name]+p.swing.t;
+  playTennis(m,p.swing,name,{time,rate:0});
+  m.action.time=Math.min(time,m.action.getClip().duration);
+  p.swing.t+=dt;
+  if(time>=m.action.getClip().duration)p.swing=null;
+ }else if(p.human&&S.state==='toss'){
+  playTennis(m,'toss','Serve',{rate:0});
+  const elapsed=Math.max(0,.6-p.tossT);
+  m.action.time=Math.min(tennisContact.Serve-1/30,elapsed*tennisContact.Serve/(5.1/G));
+  p.tossT=Math.max(0,p.tossT-dt);
+ }else if(untilContact>=0&&untilContact<tennisContact.Forehand){
+  // Wind up as the ball approaches the planned intercept. The hit event takes over at contact.
+  const name=plan.stroke==='backhand'?'Backhand':'Forehand';
+  playTennis(m,'windup'+name,name,{rate:0});
+  m.action.time=Math.min(tennisContact[name]-1/30,tennisContact[name]-untilContact);
+ }else if(p.speed){
+  const dx=p.moveX,dz=p.moveZ;
+  const lateral=Math.abs(dx)>Math.abs(dz);
+  const name=lateral?'LateralRecovery':'RunForward';
+  const direction=lateral?Math.sign(dx)*-side(p.team)*p.hand:-Math.sign(dz)*side(p.team);
+  playTennis(m,name+direction,name,{time:direction<0?m.actions[name].getClip().duration:0,
+   rate:direction*1.6,loop:true,fade:.1});
+ }else{
+  const ready=p.human&&settings.mode==='cam'&&p.ready;
+  if(ready==='forehand'||ready==='backhand'){
+   const name=ready==='forehand'?'Forehand':'Backhand';
+   playTennis(m,'ready'+name,name,{time:4/30,rate:0,fade:.08});
+  }else playTennis(m,'idle','Idle',{loop:true,fade:.1});
+ }
+ m.mixer.update(dt);
+}
+const miiTpl={},tennisTpl={}; // loaded GLB scenes, filled in by loadMii()/loadTennis()
 const players=[
- {name:'You',team:0,role:'back',human:true,shirt:0x2f6bff,shorts:0xf4f6fb,skin:0xf1c27d,hair:0x3b2a1e,band:0xffd23f,racket:0xff3d3d},
- {name:'Pip',team:0,role:'front',shirt:0x6fb0ff,shorts:0x14213d,skin:0x8d5524,hair:0x111111,band:0xffffff,racket:0x14213d},
- {name:'Rook',team:1,role:'back',shirt:0xff6a4d,shorts:0xffffff,skin:0xc68642,hair:0x1b1b1b,band:0x14213d,racket:0x2bb673},
- {name:'Tess',team:1,role:'front',shirt:0xffa16b,shorts:0x14213d,skin:0xffdbac,hair:0xb5651d,band:0xffffff,racket:0x8e5cff}];
-function makeMesh(p){if(p.mesh)scene.remove(p.mesh.g);p.hand=p.human?settings.hand:1;p.mesh=buildPlayer(p);scene.add(p.mesh.g)}
+ {name:'You',team:0,role:'back',human:true,body:'male',shirt:0x2f6bff,shorts:0xf4f6fb,skin:0xf1c27d,hair:0x3b2a1e,band:0xffd23f,racket:0xff3d3d},
+ {name:'Pip',team:0,role:'front',body:'female',shirt:0x6fb0ff,shorts:0x14213d,skin:0x8d5524,hair:0x111111,band:0xffffff,racket:0x14213d},
+ {name:'Rook',team:1,role:'back',body:'male',shirt:0xff6a4d,shorts:0xffffff,skin:0xc68642,hair:0x1b1b1b,band:0x14213d,racket:0x2bb673},
+ {name:'Tess',team:1,role:'front',body:'female',shirt:0xffa16b,shorts:0x14213d,skin:0xffdbac,hair:0xb5651d,band:0xffffff,racket:0x8e5cff}];
+function makeMesh(p){if(p.mesh)scene.remove(p.mesh.g);p.hand=p.human?settings.hand:1;p.mesh=(tennisTpl.scene&&buildTennisPlayer(p,tennisTpl))||(miiTpl[p.body]&&buildMiiPlayer(p,miiTpl[p.body]))||buildPlayer(p);scene.add(p.mesh.g)}
 players.forEach(p=>{p.pos=new THREE.Vector3();p.target={x:0,z:0};p.swing=null;p.phase=Math.random()*6;makeMesh(p)});
 const side=t=>t===0?1:-1;
 const rside=p=>p.team===0?p.hand:-p.hand; // world x sign of racket side
@@ -253,8 +518,127 @@ function homeOf(p,bx=0){const s=side(p.team);return p.role==='back'?{x:bx*.35,z:
 function place(p,x,z){p.pos.set(x,0,z);p.target={x,z}}
 players.forEach(p=>{const h=homeOf(p);place(p,h.x,h.z)});
 
+/* Mii bodies + the Mii_Tennis character load async over http(s); the
+   procedural players above stay as the fallback (file:// fetch is blocked,
+   the GLTFLoader CDN may be offline). Priority: tennis -> male/female -> procedural. */
+function loadMii(){
+ if(!THREE.GLTFLoader)return;
+ const loader=new THREE.GLTFLoader();
+ for(const body of['male','female'])loader.load('models/mii/'+body+'Body.glb',gltf=>{
+  miiTpl[body]=gltf.scene;
+  if(tennisTpl.scene)return; // tennis model already took over
+  players.forEach(p=>{if(p.body!==body)return;const m=buildMiiPlayer(p,gltf.scene);if(!m)return;
+   if(p.mesh)scene.remove(p.mesh.g);p.mesh=m;scene.add(m.g)});
+ },undefined,err=>console.warn('Mii '+body+' model failed to load, keeping procedural players',err));
+}
+function loadTennis(){
+ if(!THREE.GLTFLoader||!THREE.SkeletonUtils)return;
+ new THREE.GLTFLoader().load('models/mii/Tennis_Animations.glb?v=2811d7c632d5',gltf=>{
+  if(!tennisClips.every(name=>gltf.animations.some(clip=>clip.name===name))){
+   console.warn('Tennis character is missing an animation, keeping fallback players');return;
+  }
+  Object.assign(tennisTpl,gltf);
+  players.forEach(makeMesh);
+ },undefined,err=>console.warn('Animated tennis model failed to load, keeping fallback players',err));
+}
+loadMii();
+loadTennis();
+
 /* ---------- ball ---------- */
-const ballM=new THREE.Mesh(new THREE.SphereGeometry(BR,18,14),new THREE.MeshLambertMaterial({color:0xd7f23a,emissive:0x2a3300}));ballM.castShadow=true;scene.add(ballM);
+function makeTennisBall(){
+ const ball=new THREE.Mesh(new THREE.SphereGeometry(BR,24,16),
+  new THREE.MeshLambertMaterial({color:0xf5e953,emissive:0x3d3912}));
+ ball.castShadow=true;
+ const seam=[];
+ for(let i=0;i<64;i++){
+  const longitude=i*Math.PI/32,latitude=.63*Math.sin(2*longitude);
+  seam.push(new THREE.Vector3(Math.cos(latitude)*Math.cos(longitude),
+   Math.sin(latitude),Math.cos(latitude)*Math.sin(longitude)).multiplyScalar(BR));
+ }
+ const curve=new THREE.CatmullRomCurve3(seam,true);
+ ball.add(new THREE.Mesh(new THREE.TubeGeometry(curve,80,.0035,5,true),mat(0xfffbe4)));
+ ball.rotation.set(.35,.55,.27);
+ return ball;
+}
+const ballM=makeTennisBall();scene.add(ballM);
+async function importedAsset(name){
+ const asset=await new THREE.GLTFLoader().loadAsync('models/'+name+'.glb');
+ asset.scene.traverse(n=>{
+  if(!n.isMesh)return;
+  const src=n.material;
+  n.material=new THREE.MeshBasicMaterial({name:src.name,map:src.map,side:THREE.DoubleSide,
+   alphaTest:.20,skinning:!!n.isSkinnedMesh});
+ });
+ return asset.scene;
+}
+async function installVenue(){
+ const runoff=await new THREE.TextureLoader().loadAsync('models/court-outer.png');
+ runoff.wrapS=runoff.wrapT=THREE.RepeatWrapping;
+ runoff.anisotropy=renderer.capabilities.getMaxAnisotropy();
+ const [court,net,fan]=await Promise.all(['court','net','fan'].map(importedAsset));
+ const inbounds=await new THREE.TextureLoader().loadAsync('models/court-inner-wide.png').catch(()=>grassTexture());
+ inbounds.wrapS=inbounds.wrapT=THREE.RepeatWrapping;
+ inbounds.repeat.set(2,13);
+ inbounds.anisotropy=renderer.capabilities.getMaxAnisotropy();
+ const turf=new THREE.Mesh(new THREE.PlaneGeometry(HW*2,HL*2),
+  new THREE.MeshBasicMaterial({map:inbounds}));
+ turf.rotation.x=-Math.PI/2;turf.position.y=.005;scene.add(turf);
+ fallbackVenue.forEach(n=>n.visible=false);
+ for(const asset of [court,net]){
+  asset.traverse(n=>{if(n.isMesh && (n.material.name==='tns_IN_e1a' || /^tns_S_(tree|a)$/.test(n.material.name)))n.visible=false;
+   if(n.isMesh && asset===net){
+    const material=n.material;
+    if(['tns_net_a','tns_S_net','tns_line_a'].includes(material.name)){
+     material.transparent=true;material.depthWrite=false;material.alphaTest=.006;
+     material.map.anisotropy=renderer.capabilities.getMaxAnisotropy();
+     material.opacity=material.name==='tns_S_net' ? .21 : 1;
+     n.renderOrder=material.name==='tns_S_net'?1:material.name==='tns_net_a'?2:3;
+    }
+   }
+   if(n.isMesh && n.material.name==='tns_OUT_e1'){
+   const pos=n.geometry.attributes.position,uv=n.geometry.attributes.uv;
+   for(let i=0;i<pos.count;i++)uv.setXY(i,pos.getZ(i)*1.82,pos.getX(i)*9.1);
+   uv.needsUpdate=true;n.material.map=runoff;
+   n.material.polygonOffset=true;n.material.polygonOffsetFactor=-1;
+  }});
+  asset.scale.setScalar(10);asset.rotation.y=Math.PI/2;scene.add(asset);
+ }
+ // The archive omits the inner turf image. Reconstruct its mowing bands from video samples.
+ fallbackVenue.filter(n=>n.material===lineM).forEach(n=>n.visible=true);
+ let body;fan.traverse(n=>{if(n.isMesh)body=n});
+ const seats=[];
+ for(const side of [-1,1])for(let row=0;row<4;row++){
+  for(let z=-16;z<=16;z+=.9){
+   seats.push([side*(12.1+row*1.34),1.08+row*.87,z+(row%2)*.4]);
+  }
+ }
+ const fans=new THREE.InstancedMesh(body.geometry,body.material.clone(),seats.length);
+ fans.material.skinning=false;
+ const heads=new THREE.InstancedMesh(new THREE.SphereGeometry(.205,12,10),mat(0xffffff),seats.length);
+ const hair=new THREE.InstancedMesh(new THREE.SphereGeometry(.213,12,8,0,2*Math.PI,0,1.38),mat(0xffffff),seats.length);
+ const pose=new THREE.Object3D(),color=new THREE.Color();
+ seats.forEach(([x,y,z],i)=>{
+  pose.position.set(x,y-.17,z);pose.rotation.y=x>0?Math.PI:0;
+  pose.scale.setScalar(7);pose.updateMatrix();fans.setMatrixAt(i,pose.matrix);
+  fans.setColorAt(i,color.setHex(shirtCols[i%shirtCols.length]));
+  pose.position.y=y+.67;pose.scale.set(1,1.1,1);pose.updateMatrix();
+  heads.setMatrixAt(i,pose.matrix);hair.setMatrixAt(i,pose.matrix);
+  heads.setColorAt(i,color.setHex(skinCols[i%skinCols.length]));
+  hair.setColorAt(i,color.setHex([0x37291e,0x191916,0x6a452d,0x967440][i%4]));
+ });
+ scene.add(fans,heads,hair);
+}
+installVenue().catch(console.error);
+importedAsset('ball').then(asset=>{
+ const felt=new THREE.TextureLoader().load('models/ball-colour.png');felt.flipY=false;
+ asset.traverse(n=>{if(n.isMesh){n.material.map=felt;n.material.alphaTest=0}});
+ asset.scale.setScalar(BR/.05);ballM.material.visible=false;
+ ballM.children.forEach(n=>n.visible=false);ballM.add(asset);
+}).catch(console.error);
+importedAsset('racket').then(asset=>{
+ downloadedRacket=asset;
+ players.forEach(p=>{if(p.mesh.mixer)fitRacket(p.mesh.g.children[0])});
+}).catch(console.error);
 const ballSh=new THREE.Mesh(new THREE.CircleGeometry(.12,18),new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:.35,depthWrite:false}));ballSh.rotation.x=-Math.PI/2;ballSh.position.y=.012;scene.add(ballSh);
 const ball={pos:new THREE.Vector3(0,1,12),vel:new THREE.Vector3(),live:false,held:true,lastTeam:0,bounces:0,serve:false,box:null};
 
@@ -300,6 +684,7 @@ const Q=[];const later=(s,fn)=>Q.push({at:S.time+s,fn});
 const gameOver=()=>{const[a,b]=S.pts;return(a>=4&&a-b>=2)||(b>=4&&b-a>=2)};
 
 function setupServe(){
+ players.forEach(p=>{p.swing=null;p.tossT=0});Replay.clear(); // fresh recording for each point
  S.state='serveReady';S.plan=null;S.side=(S.pts[0]+S.pts[1])%2===0?'deuce':'ad';
  const d=S.side==='deuce'?1:-1;
  place(you,d*1.0,12.45);place(players[1],-d*2.2,4.6);place(players[2],-d*2.9,-12.1);place(players[3],d*2.0,-4.8);
@@ -386,13 +771,19 @@ function humanHit(g){
 }
 function onSwing(g){
  showGesture(g);
- if(S.paused||S.state==='menu')return;
+ if(S.paused||S.state==='menu'||Replay.on)return;
  if(S.state==='serveReady'){if(g.src==='key')toss();else setHint('Raise your racket hand above your head first to toss');return}
  if(S.state==='toss')return serveHit(g.power);
  if(S.state==='rally')return humanHit(g);
  startSwing(you,g.type);sfx.whoosh();
 }
-function onRaise(){if(S.state==='serveReady'&&!S.paused)toss()}
+let raiseLast=0,raiseHold=false;
+function onRaise(){ // called every pose frame while the racket hand is above the head
+ const now=performance.now();if(now-raiseLast>250)raiseHold=false;raiseLast=now; // hand came down since the last raise
+ if(S.paused)return;
+ if(Replay.on){Replay.skip();raiseHold=true;return} // skip; the next toss needs the hand lowered and raised again
+ if(raiseHold)return;
+ if(S.state==='serveReady')toss()}
 
 function fault(){ball.live=false;S.faults++;S.plan=null;
  if(S.faults>=2){pointWon(1,'Double fault');return}
@@ -402,7 +793,7 @@ function pointWon(t,reason){
  bigMsg(reason);sfx.crowd(t===0?1:.5);cheerAmt=t===0?1:.45;updateScore();
  const call=callText();$('call').textContent=call;
  later(1.1,()=>speak(call));
- if(gameOver())later(3,endGame);else later(3,setupServe);
+ later(1.2,()=>Replay.play(gameOver()?endGame:setupServe)); // instant replay, then the next serve (or the result)
 }
 function endGame(){const won=S.pts[0]>S.pts[1];S.state='over';sfx.jingle(won);sfx.crowd(won?1.3:.6);cheerAmt=won?1.3:.5;
  $('res').textContent=won?'You and Pip win the game!':'Rook and Tess take the game.';showMenu(true)}
@@ -424,7 +815,7 @@ function step(dt){
  if(ball.held){const r=rside(you);ball.pos.set(you.pos.x-r*.33,1.02,you.pos.z-.18)}
  else{
   const prevZ=ball.pos.z;ball.vel.y-=G*dt;ball.pos.addScaledVector(ball.vel,dt);
-  if(prevZ*ball.pos.z<=0&&prevZ!==0&&Math.abs(ball.pos.x)<6.4){const nh=.914+Math.min(1,Math.abs(ball.pos.x)/6.4)*.156;
+  if(prevZ*ball.pos.z<=0&&prevZ!==0&&Math.abs(ball.pos.x)<NET_HALF){const nh=netHeight(ball.pos.x);
    if(ball.pos.y-BR*.5<nh){ball.pos.z=Math.sign(prevZ)*.08;ball.vel.z*=-.15;ball.vel.x*=.3;ball.vel.y=Math.min(ball.vel.y,.5);sfx.net()}}
   if(ball.pos.y<BR&&ball.vel.y<0){const vy=ball.vel.y;ball.pos.y=BR;ball.vel.y*=-.7;ball.vel.x*=.8;ball.vel.z*=.8;
    if(Math.abs(ball.vel.y)<.4){ball.vel.y=0;ball.vel.x*=.95;ball.vel.z*=.95}onBounce(vy)}
@@ -437,7 +828,8 @@ function step(dt){
  }
  if(S.state==='rally'||S.state==='between')for(const p of players){
   const dx=p.target.x-p.pos.x,dz=p.target.z-p.pos.z,d=Math.hypot(dx,dz),sp=(p.human?8:lvl(p).speed)*dt;
-  if(d>.01){const k=Math.min(1,sp/d);p.pos.x+=dx*k;p.pos.z+=dz*k}p.speed=d>.05?1:0}
+  if(d>.01){const k=Math.min(1,sp/d);p.pos.x+=dx*k;p.pos.z+=dz*k}
+  p.moveX=dx;p.moveZ=dz;p.speed=d>.05?1:0}
  else players.forEach(p=>p.speed=0);
 }
 
@@ -447,6 +839,7 @@ const ease=k=>k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;
 function animate(dt,t){
  for(const p of players){const m=p.mesh,h=p.hand;
   m.g.position.set(p.pos.x,0,p.pos.z);
+  if(m.mixer){animateTennis(p,dt);continue}
   p.phase+=dt*(p.speed?13:2);
   const sw=p.speed?Math.sin(p.phase)*.6:0;m.legs[0].rotation.x=sw;m.legs[1].rotation.x=-sw;
   m.g.position.y=p.speed?Math.abs(Math.sin(p.phase))*.05:Math.sin(p.phase)*.012;
@@ -467,9 +860,9 @@ function animate(dt,t){
   else{m.off.rotation.z=lerp(m.off.rotation.z,twoHand?-h*.5:h*.25,.2);m.off.rotation.x=lerp(m.off.rotation.x,twoHand?-1.37:-.2,.2)} // two-handed: other hand reaches the racket throat
  }
  ballM.position.copy(ball.pos);ballSh.position.set(ball.pos.x,.012,ball.pos.z);const sc=clamp(1.2-ball.pos.y*.15,.5,1.2);ballSh.scale.set(sc,sc,1);
- const cx=lerp(camera.position.x,you.pos.x*.45+ball.pos.x*.12,.05);
- const cz=lerp(camera.position.z,Math.max(20.6,you.pos.z+7.4),.05); // ease back when you go deep so your feet stay in view
- camera.position.set(cx,4.3,cz);camera.lookAt(cx*.55,.4,-2.5);
+ const cx=lerp(camera.position.x,you.pos.x*.94+ball.pos.x*.04,.05);
+ const cz=lerp(camera.position.z,Math.max(25.5,you.pos.z+13.6),.05); // ease back when you go deep so your feet stay in view
+ camera.position.set(cx,7.6,cz);camera.lookAt(cx*.92,0,cz-22.8);
  cheerAmt=Math.max(0,cheerAmt-dt*.45);updateCrowd(t);
  if(msgTimer>0){msgTimer-=dt;if(msgTimer<=0)$('msg').classList.remove('on')}
  if(fbTimer>0){fbTimer-=dt;if(fbTimer<=0)$('fb').classList.remove('on')}
@@ -479,11 +872,54 @@ function animate(dt,t){
  else sd.classList.remove('on');
  if(S.state==='rally')setHint('');
 }
+/* ---------- instant replay ----------
+   Every frame of a point, snapshot the position + rotation of every object in the
+   ball and the four player models (bones included) into a fixed ring buffer:
+   30 samples/s, last 5 s (~1 MB worst case). After the point, play it back at half
+   speed from a side camera, then restore the live scene. Wiped at each serve. */
+const Replay={HZ:30,SEC:5,SLOW:.5,on:false,buf:[],n:0,head:0,acc:0,nodes:[],keys:[],t:0,len:0,next:null,live:null,cam:new THREE.Vector3(),look:new THREE.Vector3(),
+ qa:new THREE.Quaternion(),qb:new THREE.Quaternion(),
+ sync(){const ks=players.map(p=>p.mesh&&p.mesh.g);if(this.nodes.length&&ks.every((k,i)=>k===this.keys[i]))return;
+  this.keys=ks;this.nodes=[ballM,ballSh];players.forEach(p=>p.mesh.g.traverse(o=>this.nodes.push(o)));
+  this.buf=Array.from({length:this.HZ*this.SEC},()=>new Float32Array(this.nodes.length*7));this.live=new Float32Array(this.nodes.length*7);this.clear()},
+ clear(){this.n=0;this.head=0;this.acc=0},
+ snap(a){this.nodes.forEach((o,j)=>{o.position.toArray(a,j*7);o.quaternion.toArray(a,j*7+3)});return a},
+ put(a){this.nodes.forEach((o,j)=>{o.position.fromArray(a,j*7);o.quaternion.fromArray(a,j*7+3)})},
+ record(dt){const cap=this.HZ*this.SEC;this.sync(); // if a model was swapped mid-point, sync() wiped the buffer and recording starts over
+  this.acc+=dt;if(this.n&&this.acc<1/this.HZ)return;this.acc=this.n?this.acc%(1/this.HZ):0;
+  this.snap(this.buf[this.head]);this.head=(this.head+1)%cap;this.n=Math.min(this.n+1,cap)},
+ at(i){const cap=this.buf.length;return this.buf[(this.head-this.n+i+cap*2)%cap]},
+ apply(f){const i=Math.min(Math.floor(f),this.n-1),k=f-i,a=this.at(i),b=this.at(Math.min(i+1,this.n-1));
+  this.nodes.forEach((o,j)=>{const q=j*7;o.position.set(lerp(a[q],b[q],k),lerp(a[q+1],b[q+1],k),lerp(a[q+2],b[q+2],k));
+   o.quaternion.copy(this.qa.fromArray(a,q+3).slerp(this.qb.fromArray(b,q+3),k))});
+  const sc=clamp(1.2-ballM.position.y*.15,.5,1.2);ballSh.scale.set(sc,sc,1)},
+ play(next){this.sync();
+  if(this.n<this.HZ){later(1.8,next);return} // under 1 s recorded (e.g. models just loaded): no replay
+  this.on=true;this.next=next;this.t=0;this.len=(this.n-1)/this.HZ;this.snap(this.live);
+  this.camSave={p:camera.position.clone(),q:camera.quaternion.clone()};
+  this.apply(0);const b=ballM.position;this.cam.set(14,5,b.z*.5);this.look.set(b.x*.4,1,b.z*.7);
+  msgTimer=0;$('msg').classList.remove('on');$('fb').classList.remove('on');$('side').classList.remove('on');
+  $('replay').classList.add('on');setHint(settings.mode==='cam'?'Raise your racket hand to skip':'Press Space or click to skip')},
+ update(dt){if(players.some((p,i)=>p.mesh.g!==this.keys[i])){this.finish();return} // a model finished loading mid-replay: stop, show the live scene
+  this.t+=dt*this.SLOW;if(this.t>=this.len){this.finish();return}
+  this.apply(this.t*this.HZ);const b=ballM.position;
+  this.cam.lerp(new THREE.Vector3(14,5,b.z*.5),.06);this.look.lerp(new THREE.Vector3(b.x*.4,1,b.z*.7),.12);
+  camera.position.copy(this.cam);camera.lookAt(this.look)},
+ finish(run=true){if(!this.on)return;this.on=false;this.put(this.live);
+  if(performance.now()-raiseLast<250)raiseHold=true; // hand already up as the replay ends: don't let it toss the next serve
+  camera.position.copy(this.camSave.p);camera.quaternion.copy(this.camSave.q);
+  $('replay').classList.remove('on');setHint('');const next=this.next;this.next=null;if(run&&next)later(.3,next)},
+ skip(){if(this.on)this.finish()}};
 let lastT=performance.now(),acc=0;
 function frame(now){requestAnimationFrame(frame);const dt=Math.min(.05,(now-lastT)/1000);lastT=now;
- if(!S.paused&&S.state!=='menu'){acc+=dt;while(acc>=DT){step(DT);acc-=DT}}
- animate(S.paused?0:dt,now/1000);renderer.render(scene,camera)}
+ if(Replay.on){Replay.update(S.paused?0:dt);renderer.render(scene,camera);return} // game time is frozen while the replay plays
+ if(!S.paused&&S.state!=='menu'){acc+=dt;while(acc>=DT&&!Replay.on){step(DT);acc-=DT}}
+ if(Replay.on){acc=0;renderer.render(scene,camera);return} // replay began this frame: freeze the live scene as it is
+ animate(S.paused?0:dt,now/1000);
+ if(!S.paused&&(S.state==='toss'||S.state==='rally'||S.state==='between'))Replay.record(dt);
+ renderer.render(scene,camera)}
 requestAnimationFrame(frame);
+$('game').addEventListener('pointerdown',()=>Replay.skip()); // click/tap the court to skip the replay
 
 /* ---------- gestures ---------- */
 const Gest={hist:[],last:0,lock:{type:'',until:0},side:'ready',
@@ -574,6 +1010,7 @@ function onPose(r){
 addEventListener('keydown',e=>{
  if(e.key==='Escape'||e.key==='p'){if(S.state!=='menu'&&S.state!=='over')togglePause();return}
  if(e.repeat||S.paused||S.state==='menu'||S.state==='over')return;
+ if(Replay.on){if(e.key===' '||e.key==='Enter'){e.preventDefault();Replay.skip()}return}
  const pw=e.shiftKey?2.2:1.6;
  if(e.key===' '){e.preventDefault();if(S.state==='serveReady')toss();else onSwing({type:'serve',power:pw,src:'key'})}
  else if(e.key==='ArrowRight'||e.key==='d'||e.key==='ArrowLeft'||e.key==='a'){e.preventDefault();
@@ -593,7 +1030,7 @@ $('menuBtn').onclick=()=>{if(S.state!=='menu'&&S.state!=='over')togglePause()};
 $('bRes').onclick=()=>{S.paused=false;$('ov').hidden=true};
 function startGame(mode){
  initAudio();settings.mode=mode;saveSettings();$('err').textContent='';
- S.pts=[0,0];S.faults=0;Q.length=0;S.time=0;S.paused=false;S.started=true;$('res').textContent='';$('call').textContent='One game';
+ Replay.finish(false);S.pts=[0,0];S.faults=0;Q.length=0;S.time=0;S.paused=false;S.started=true;$('res').textContent='';$('call').textContent='One game';
  updateScore();$('ov').hidden=true;setupServe();sfx.jingle(true);later(.6,()=>speak('One game. You and Pip to serve. Play.'));
  if(mode==='cam')startCam().catch(err=>{settings.mode='keys';$('campanel').hidden=true;
   $('err').textContent='Camera did not start: '+(err.message||err)+'. You can keep playing with the keyboard.';S.paused=true;showMenu(false);setHint('Press Space to toss, Space again to serve')});

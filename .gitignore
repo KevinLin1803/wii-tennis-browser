@@ -1,0 +1,4 @@
+blender/samples/
+.omc/
+__pycache__/
+*.blend1

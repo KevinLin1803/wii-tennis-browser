@@ -5,20 +5,22 @@ A browser tennis game in the spirit of Wii Sports Tennis: doubles, 1 human + 3 C
 
 ## Decisions so far
 - **Option B chosen: browser remake** (over running real Wii Sports in Dolphin with a webcam-to-DSU motion bridge).
-- **Assets are original.** No Nintendo models, textures, sounds or Mii-style characters, and no lookalike recreations. Characters are built from Three.js primitives, sounds are synthesised with Web Audio, and score calls use the browser's speechSynthesis.
-- **Single HTML file** (`index.html`), no build step.
+- **Models are Wii Mii bodies (2026-12-04, Kevin's call, supersedes the old "assets are original" decision):** the male/female bodies from Downloads (`Wii - Mii Channel - Mii - Body.zip`, BrawlCrate extracts, `models/mii/*.fbx`/`.dae` kept as source) are imported as the players. Regenerate the in-game files with `blender/mii/build_mii.py` (see below); do not hand-edit the GLBs. Later the same day Kevin superseded those with `Mii_Tennis.glb` (most recent download): a complete skinned tennis Mii study (face/hair, racket) - see the Players bullet; it now takes priority, male/female bodies are fallback.
+- **Single HTML file** (`index.html`), no build step. The only extra files the game loads are `models/mii/{male,female}Body.glb` over http(s); on file:// (where fetch is blocked) or if a GLB fails to load, the procedural players are the fallback, so file:// still plays.
 - **Wii-style control model:** players move automatically; the human only times swings.
 - **Can't be hosted as a Claude artifact:** the artifact frame blocks camera access. Run it locally in Chrome (file://, or `python3 -m http.server` then http://localhost:8000).
 
 ## Stack
-- Three.js r128 (cdnjs, global `THREE`)
+- Three.js r128 (cdnjs, global `THREE`), plus `GLTFLoader` from `three@0.128.0/examples/js/loaders/` (jsdelivr, matching r128) for the Mii GLBs
 - MediaPipe Pose legacy `@mediapipe/pose@0.5.1675469404` from jsdelivr, `modelComplexity: 0` (lite), loaded only when camera mode starts
 - Web Audio API (all sfx generated), speechSynthesis for the umpire
 - Fredoka font (Google Fonts)
 
 ## Architecture (all in index.html)
 1. **Scene:** synthetic grass court (canvas turf texture: grain, sand specks, brushing bands; green court, darker green surround) with lines, net and posts, ad boards, stepped stands with an instanced crowd that bounces on cheers, umpire chair, sky gradient, directional-light shadows, ball with blob shadow. Camera behind the human at z=+20.6.
-2. **Players:** `buildPlayer()` makes a figure with a racket arm group (`yaw` → `pitch`) for swing animation. Team 0 (near, z>0) faces -z. `rside(p)` = world x sign of the racket side. The human's handedness is a setting.
+2. **Players:** `buildPlayer()` makes a procedural figure with a racket arm group (`yaw` → `pitch`) for swing animation; it is now the fallback. The real players are Mii bodies, priority tennis -> male/female -> procedural:
+   - **`buildTennisPlayer()` (current, from `Mii_Tennis.glb`):** all four players use the one tennis study model, re-tinted per player (shirt = shirt, pelvis = shorts, head/nose + ball hands = skin, hair = hair, racket frame/shaft = racket, legs/shoes/strings/ink kept). `build_mii.py` bakes it at the clip's first keyframe (ready pose; the 2 s "Tennis pose study" clip is ready -> crouch/step/swing -> hold, not a loopable idle, so it is not played) into `tennisBody.glb` (37 static meshes, metres, Y-up, face +Z, 1.75 m tall, no rescale). Parts are offset back from pivots: legs+shoes at the thighs (0.53 m), racket hand + all racket meshes at the hand joint (the source has no arms - the hands are balls centred on the joints, so the racket swings around the hand), other hand at its joint, head/face/hair at the neck (1.09 m). `loadTennis()` swaps all players to it asynchronously. Note GLTFLoader sanitises mesh names (`Tennis shirt` -> `Tennis_shirt`, `Flexible leg.L` -> `Flexible_legL`) - `buildTennisPlayer` keys on the sanitised names.
+   - `buildMiiPlayer()` (fallback): clones the loaded male/female GLB (`You`/`Rook` = male, `Pip`/`Tess` = female, `body` field per player) and re-tints its rigid parts per player (torso = shirt, shorts/skirt = shorts, arms/legs/neck = skin). The GLBs are split by bone group into torso/neck/shorts-or-skirt/armL/armR/legL/legR, T-pose, metres, Y-up, face +Z (the source FBX has hard 1.0 skin weights, one bone per vertex; its env-map-as-diffuse material is black, so colours come from the game, and its baked shadow plane is dropped in Blender). Arm/leg meshes are offset back from shoulder/hip pivots so the existing animation drives them unchanged: `legs[].rotation.x` for running, `yaw`/`pitch` for the racket arm, `off` (with a rest subgroup that rotates the T-pose off-arm down) for the other arm. The head is the procedural `makeHead()` (hair/band/eyes are per-player; a Mii head is a separate mesh from its body) sitting on the Mii neck at 1.38 m, whole figure scaled ×1.15 (Mii neck is at 1.20 m). `loadMii()` swaps each player to its Mii mesh asynchronously (and now yields to tennis if that loaded first); `makeMesh()` (used by the handedness setting) picks tennis, then Mii, then procedural. Team 0 (near, z>0) faces -z. `rside(p)` = world x sign of the racket side. The human's handedness is a setting (for the tennis model it chooses which ball hand holds the racket).
 3. **Physics:** fixed step 1/120 s, g = 9.8, bounce restitution 0.7 vertical / 0.8 horizontal, net collision at z=0 (height 0.914 centre to 1.07 at posts).
 4. **Shots:** `shoot(player, target, flightTime, opts)` solves the launch velocity to land on a target, raising flight time until the ball clears the net.
 5. **Rules (`onBounce`):** serve must land in the diagonal box (fault/double fault); a bounce on the hitter's own side = net; first bounce out = point to receiver; second bounce = point to hitter.
@@ -40,6 +42,8 @@ A browser tennis game in the spirit of Wii Sports Tennis: doubles, 1 human + 3 C
 
 ## Status
 - Tested headless with a keyboard bot: serves, returns, volleys, long rallies, scoring, no JS errors.
+- Mii import tested in the browser over http (2026-12-04): both GLBs load (200), all four players render as Miis (female dress vs male shorts legs, per-player shirt/shorts/skin tint, head + racket in the correct hand), keyboard serve/rally/scoring work, and switching handedness rebuilds the human as a left-handed Mii without errors. Rebuild the GLBs with `blender -b -P blender/mii/build_mii.py` (Blender 5.x; on macOS run it unsandboxed - its Metal detection crashes in sandboxes) - it also writes `blender/mii/preview_{male,female,tennis}.png`.
+- `Mii_Tennis.glb` import tested the same way (2026-12-04): baked `tennisBody.glb` loads (200), all 37 parts are present per player at the right world boxes, all four players render as the tennis Mii (this model's own face/hair, blue shirt for You, per-player shirt/shorts/hair/skin/racket tints, racket in the correct hand), and the serve toss triggers. (A first pass rendered heads only - GLTFLoader sanitises mesh names, fixed by keying on the sanitised names.)
 - **Webcam path untested on a real camera.** Expect to tune T, the history window, the cooldown and the hit window (pose latency ~50–100 ms).
 
 ## Next steps / ideas
@@ -47,3 +51,9 @@ A browser tennis game in the spirit of Wii Sports Tennis: doubles, 1 human + 3 C
 - Latency compensation: shift the human hit window later or buffer early swings.
 - Best of 3 games / tiebreak.
 - Ball trail, crowd ambience variation, smoother character animation.
+
+## Instant replay (after every point)
+- `Replay` object in index.html. While state is toss/rally/between, `frame()` records position + quaternion of every Object3D in the ball, its shadow and the 4 player groups (bones included) at 30 Hz into a 5 s ring buffer (fixed Float32Arrays, ~1-2 MB with the animated models). Wiped in `setupServe()`.
+- `pointWon()` waits 1.2 s, then `Replay.play(next)`: half speed, side camera following the ball, "REPLAY" badge. Game time (step + `later` queue) is frozen during it. At the end the live scene and camera are restored and `next` (setupServe or endGame) runs 0.3 s later. Under 1 s of footage: no replay.
+- Skip: raise racket hand (`onRaise`), Space/Enter, or click the court. After a hand skip (or a hand already up as it ends) the next toss needs the hand lowered (>250 ms with no raise reading) and raised again.
+- A player model that finishes loading mid-point resets the buffer; mid-replay it ends the replay.
