@@ -1,0 +1,113 @@
+# Overnight visual loop: Monkey Sports vs Wii Sports Tennis
+
+Adapted from OpenWii's `games/mario-kart/OVERNIGHT-LOOP.md` (pattssun/OpenWii): many small, recorded,
+honestly judged passes, each one compared against real footage. Keep the **monkey** characters; match
+Wii Sports Tennis in motion, camera, scene and feel, not in character appearance.
+
+## Source of truth: the YouTube videos
+
+These three videos define "done". Every change must close a gap you can point to in one of them.
+Your own taste, memory of the game, or "looks better" is not evidence.
+
+| Ref | Video | Use it for |
+|---|---|---|
+| **A** | [Wii Sports - Tennis (4:05)](https://www.youtube.com/watch?v=bMnN3m_5X-A) | Main reference: camera framing, court, stadium, crowd, lighting, rally pacing, ball flight, hit/score/replay presentation |
+| **B** | [Professional Wii Sports Tennis Players (0:49)](https://www.youtube.com/watch?v=vl4kjeBLrrY) | Fast rallies: stroke timing, footwork, volleys at the net, reactions |
+| **C** | [How to do a fast serve in Wii Sports Tennis (0:22)](https://www.youtube.com/watch?v=eI3kD5VnKBc) | Serve: toss height, windup, contact, follow-through, ball speed |
+
+Rules:
+- Before changing anything in a pass, write down the **reference timestamps** you compared against
+  (e.g. `A 01:14-01:16`). A pass with no timestamps is rejected.
+- Extract reference frames once into `evidence/reference/<A|B|C>/` (reuse them; do not re-download
+  every pass). Earlier Codex work already has aligned Wii frames under
+  `~/Documents/Codex/2026-12-04/read-agents-md-and-readme-md/work/*-reference/`; reuse those first.
+- If the videos disagree with this document or with CONTEXT.md, the videos win. Note the conflict.
+- If something can't be judged from these videos, it is out of scope. Do not invent it.
+
+## Budget: stop before 50% of the weekly limit
+
+Run this before every pass and before every full-rally recording:
+
+```sh
+python3 scripts/codex-weekly-usage.py --limit 50 --reserve <last pass cost>
+```
+
+- It reads your weekly usage from Codex's own session logs. Exit `0` = continue, `2` or `3` = **stop now**.
+  Unknown usage also means stop.
+- Write the reading at the start and end of every pass in this file. The difference is that pass's
+  cost; use it as the next `--reserve` (default 5 for the first pass).
+- When it says STOP: finish writing the current pass notes, don't start new work, and end with the
+  stop summary (below).
+
+Token-saving rules (the budget is shared with the person's daytime work):
+- Look at **small images**: contact sheets of 6-8 frames at about 736x414, not full-size frames or videos.
+- Never read `index.html` whole. Search it and read only the functions you change.
+- One full-rally recording per pass, at the end. Use short targeted captures while iterating.
+- Don't re-read this whole file each pass: read the procedure, the budget section and the last pass only.
+- Batch the whole regression check (`node`/browser checks) after a group of changes, not after each edit.
+
+## Scope, in priority order
+
+Fix the **most visible gap first**, whatever area it's in. Areas:
+
+1. **Player animation:** strokes, serve, footwork, running, recovery, reactions after points,
+   contact timing vs the ball (refs B, C, A).
+2. **Look of the scene:** camera position and lens, court colours and lines, stadium, crowd, lighting,
+   shadows, glow, haze (ref A).
+3. **Game feel:** hit impact, ball trail and speed, camera response, sound timing against the hit,
+   score and replay presentation (refs A, B).
+
+Out of scope: gameplay rules, the webcam gesture classifier, AI difficulty, menus. Don't touch them
+unless a visual change breaks them.
+
+## Repeatable procedure (one pass)
+
+1. **Budget check.** Run the usage script. Stop if it says STOP.
+2. **Baseline.** Record the current build with the deterministic capture (seeded rally, fixed camera,
+   736x414; the earlier capture script lives in the Codex work folder `work/rally-review/capture.js`).
+   Save it as `evidence/overnight/NN-name/before.*`.
+3. **Compare.** Put the before frames next to reference frames at matching moments (serve toss,
+   contact, bounce, volley, point end). Write 1-3 concrete differences with timestamps, e.g.
+   "A 00:42: Wii camera sits higher and the far baseline fills the upper third; ours is lower."
+4. **Pick one or two.** Choose the most conspicuous gap(s). Small, separable changes.
+5. **Change.** Edit only what that gap needs. Keep the fallbacks working (models that fail to load,
+   file:// mode).
+6. **Record again.** Same seed, same camera: `after.*`. Make a before/after/reference contact sheet.
+7. **Check nothing broke.** Load the game with no console errors, play a keyboard rally to a point,
+   and check serve, rally, scoring and replay still work.
+8. **Verdict.** Write `Accept` or `Reject` honestly. Reject if the change isn't visibly closer to the
+   reference, if anything broke, or if the frame rate drops noticeably. A rejected pass is reverted
+   (`git checkout -- .`), and its notes stay.
+9. **Commit accepted passes locally** (`git commit`, message `overnight pass NN: <what>`).
+   **Never push.**
+10. Write the pass entry below, then go to step 1.
+
+Never trust "no errors" alone. A blank canvas, invisible players or a frozen ball can all happen with
+clean logs. Always look at the after frames.
+
+## Stop conditions
+
+Stop when any of these is true, then write the stop summary:
+- The usage script says STOP (exit 2 or 3).
+- Two passes in a row are rejected for the same gap (needs a human decision).
+- The remaining differences need new models or assets you don't have.
+- 12 passes are done.
+
+**Stop summary:** what changed (accepted passes with before/after sheets), what was rejected and why,
+the top 3 remaining gaps with reference timestamps, and the final usage reading.
+
+## Pass log
+
+Template:
+
+```
+## Pass NN - <short name>
+Usage: start X% -> end Y% (cost Z%)
+Reference: A 01:14-01:16, B 00:12
+Gap: <what the video shows vs ours>
+Change: <what was edited, which functions>
+Evidence: evidence/overnight/NN-name/sheet.jpg
+Verdict: Accept / Reject - <one honest sentence>
+```
+
+<!-- passes go below this line -->
