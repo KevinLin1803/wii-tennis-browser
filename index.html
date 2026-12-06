@@ -1345,7 +1345,14 @@ async function installVenue(){
    }
    geometry.computeBoundingSphere();
    const material=part.material;material.skinning=false;
-   if(material.map)material.map.anisotropy=renderer.capabilities.getMaxAnisotropy();
+   if(material.name==='tns_gallery_a'&&material.map){
+     // The distant crowd in the source resolves into broad patches of light clothing.
+     const source=material.map.image,canvas=document.createElement('canvas');
+     canvas.width=source.width;canvas.height=source.height;
+     const ctx=canvas.getContext('2d');ctx.filter='blur(3px)';ctx.drawImage(source,0,0);
+     material.map=material.map.clone();material.map.image=canvas;material.map.needsUpdate=true;
+    }
+    if(material.map)material.map.anisotropy=renderer.capabilities.getMaxAnisotropy();
    if(material.name==='tns_net_a'){material.alphaTest=.02;material.transparent=true;material.depthWrite=false}
    net.add(new THREE.Mesh(geometry,material));
   });
@@ -1368,6 +1375,13 @@ async function installVenue(){
    if(n.isMesh && (n.material.name==='tns_IN_e1a' || n.material.name==='tns_logo_d' || /^tns_S_(tree|a)$/.test(n.material.name)))n.visible=false;
    if(n.isMesh && /^tns_(gallery|WALL|tree|logo|window)/.test(n.material.name)){
     const material=n.material;
+    if(material.name==='tns_gallery_a'&&material.map){
+     // The distant crowd in the source resolves into broad patches of light clothing.
+     const source=material.map.image,canvas=document.createElement('canvas');
+     canvas.width=source.width;canvas.height=source.height;
+     const ctx=canvas.getContext('2d');ctx.filter='blur(3px)';ctx.drawImage(source,0,0);
+     material.map=material.map.clone();material.map.image=canvas;material.map.needsUpdate=true;
+    }
     if(material.map)material.map.anisotropy=renderer.capabilities.getMaxAnisotropy();
     // Shade the baked venue atlas by face direction and height above the turf.
     // Use model-space light because the court has a fixed quarter-turn in the scene.
@@ -1385,8 +1399,8 @@ async function installVenue(){
       diffuseColor.rgb=paint*(.82+.22*sky+.24*sunlit)+vec3(.045,.074,.060)*(.70+.65*sky)+vec3(.045,.034,.015)*sunlit;
       // Lift shadowed wall paint towards the sampled sage while preserving white lettering.
       diffuseColor.rgb+=sageWall*vec3(.134,.134,.138)*(1.-smoothstep(.48,.94,luminance));
-      vec3 shadedSeats=mix(vec3(.32,.38,.40),vec3(.62,.66,.64),luminance);
-      diffuseColor.rgb=mix(diffuseColor.rgb,shadedSeats,.84*upperSeats);
+      vec3 shadedSeats=mix(vec3(.63,.62,.57),vec3(.96,.94,.83),luminance);
+      diffuseColor.rgb=mix(diffuseColor.rgb,shadedSeats,.73*upperSeats);
       // Reflected sky darkens towards the eave above each recessed window.
       float inStand=1.-smoothstep(.01,.035,abs(abs(vVenuePos.z)-1.24));
       float windowY=smoothstep(.10,.205,vVenuePos.y);
@@ -1439,11 +1453,6 @@ async function installVenue(){
  monkeyScenery.push(...scene.children.slice(sceneryStart));
  fallbackVenue.filter(n=>n.material===lineM).forEach(n=>n.visible=true);
  const seats=[];
- for(const side of [-1,1])for(let row=0;row<4;row++){
-  for(let z=-16;z<=16;z+=.9){
-   seats.push([side*(12.1+row*1.34),1.25+row*.87,z+(row%2)*.4]);
-  }
- }
  // A courtside bench brings the front row out from under the grandstand roof.
  for(const side of [-1,1]){
   parkBox(side*10.15,.46,0,.78,.92,32,0x829b8d);
@@ -1476,29 +1485,49 @@ async function installVenue(){
  if(hands)scene.add(hands);
  const crowdShirts=[0xd4d1bc,0xc1c9c1,0xa7b1ba,0xc9b8ad,0xd1c8a7,0xabb6a5,0xe0d8c7];
  // A single wrapped map keeps the front row legible through the sideline replay.
- const crowdFace=document.createElement('canvas');crowdFace.width=128;crowdFace.height=64;
+ const crowdFace=document.createElement('canvas');crowdFace.width=512;crowdFace.height=64;
  const faceInk=crowdFace.getContext('2d');
- faceInk.fillStyle='#fff';faceInk.fillRect(0,0,128,64);
- faceInk.fillStyle='#302d2c';
- for(const x of [26,38]){
-  faceInk.beginPath();faceInk.ellipse(x,34,1.8,2.6,0,0,2*Math.PI);faceInk.fill();
+ faceInk.fillStyle='#fff';faceInk.fillRect(0,0,512,64);
+ for(let style=0;style<4;style++){
+  faceInk.save();faceInk.translate(style*128,0);
+  for(const sign of [-1,1]){
+   const x=32+sign*6;
+   faceInk.fillStyle='#292522';faceInk.beginPath();
+   faceInk.ellipse(x,34,style===1?2.8:1.9,2.6,-sign*.12,0,2*Math.PI);faceInk.fill();
+   faceInk.fillStyle='#fff';faceInk.fillRect(x-.7,32.5,1.1,1.1);
+   faceInk.strokeStyle='#51463d';faceInk.lineWidth=2;faceInk.beginPath();
+   faceInk.moveTo(x-sign*2.2,30);faceInk.lineTo(x+sign*2.2,29+style*.4);faceInk.stroke();
+   if(style===2){
+    faceInk.strokeStyle='#392c27';faceInk.lineWidth=1.6;faceInk.strokeRect(x-4,31,8,6);
+   }
+  }
+  if(style===2){faceInk.fillStyle='#392c27';faceInk.fillRect(30,33,4,1.4)}
+  faceInk.strokeStyle=style===1?'#9c4941':'#72564b';faceInk.lineWidth=1.8;
+  faceInk.beginPath();faceInk.moveTo(28.5,40);faceInk.quadraticCurveTo(32,41+style,35.5,40);faceInk.stroke();
+  faceInk.restore();
  }
- faceInk.strokeStyle='#72564b';faceInk.lineWidth=1.4;
- faceInk.beginPath();faceInk.moveTo(29,40);faceInk.quadraticCurveTo(32,42,35,40);faceInk.stroke();
- const heads=new THREE.InstancedMesh(new THREE.SphereGeometry(.205,16,12),
-  new THREE.MeshLambertMaterial({map:new THREE.CanvasTexture(crowdFace)}),seats.length);
+ const headGeo=new THREE.SphereGeometry(.205,16,12);
+ headGeo.setAttribute('faceStyle',new THREE.InstancedBufferAttribute(Float32Array.from(seats,(_,i)=>(i+Math.floor(i/7))%4),1));
+ const faceMat=new THREE.MeshLambertMaterial({map:new THREE.CanvasTexture(crowdFace)});
+ faceMat.onBeforeCompile=shader=>{
+  shader.vertexShader='attribute float faceStyle;\n'+shader.vertexShader.replace('#include <uv_vertex>','#include <uv_vertex>\n vUv.x=(vUv.x+faceStyle)*.25;');
+ };
+ const heads=new THREE.InstancedMesh(headGeo,faceMat,seats.length);
  const hair=new THREE.InstancedMesh(new THREE.SphereGeometry(.213,12,8,0,2*Math.PI,0,1.38),mat(0xffffff),seats.length);
  const ears=new THREE.InstancedMesh(new THREE.SphereGeometry(.10,8,6),mat(0xb87948),seats.length*2);
  const pose=new THREE.Object3D(),color=new THREE.Color();
  seats.forEach(([x,y,z],i)=>{
   const facing=Math.atan2(-x,-z);
   const complexion=(i*13+Math.floor(i/7))%skinCols.length;
-  pose.position.set(x,y+.24,z);pose.rotation.y=facing;
-  pose.scale.set(1,1,.82);pose.updateMatrix();fans.setMatrixAt(i,pose.matrix);
+  pose.position.set(x,y+.24,z);pose.rotation.set(0,facing,0);
+  pose.scale.set(1.25,1.12,1.18);pose.updateMatrix();fans.setMatrixAt(i,pose.matrix);
   fans.setColorAt(i,color.setHex(crowdShirts[i%crowdShirts.length]));
   if(hands){hands.setMatrixAt(i,pose.matrix);hands.setColorAt(i,color.setHex(skinCols[complexion]))}
   pose.position.y=y+.67;pose.scale.set(1,1.1,1);pose.updateMatrix();
-  heads.setMatrixAt(i,pose.matrix);hair.setMatrixAt(i,pose.matrix);
+  heads.setMatrixAt(i,pose.matrix);
+  pose.rotateX(.10+(i%3)*.11);pose.rotateZ(((i%5)-2)*.07);
+  pose.scale.y*=1+(i%3)*.07;pose.updateMatrix();hair.setMatrixAt(i,pose.matrix);
+  pose.rotation.set(0,facing,0);pose.scale.set(1,1.1,1);
   for(let e=0;e<2;e++){
    const offset=(e-.5)*.40;
    pose.position.set(x+Math.cos(facing)*offset,y+.67,z-Math.sin(facing)*offset);
@@ -1523,7 +1552,14 @@ const racketReady=importedAsset('racket').then(asset=>{
   if(material.name==='tns_racket_a'){
    material.transparent=true;material.opacity=.55;material.alphaTest=.07;material.depthWrite=false;
   }
-  if(material.map)material.map.anisotropy=renderer.capabilities.getMaxAnisotropy();
+  if(material.name==='tns_gallery_a'&&material.map){
+     // The distant crowd in the source resolves into broad patches of light clothing.
+     const source=material.map.image,canvas=document.createElement('canvas');
+     canvas.width=source.width;canvas.height=source.height;
+     const ctx=canvas.getContext('2d');ctx.filter='blur(3px)';ctx.drawImage(source,0,0);
+     material.map=material.map.clone();material.map.image=canvas;material.map.needsUpdate=true;
+    }
+    if(material.map)material.map.anisotropy=renderer.capabilities.getMaxAnisotropy();
  });
  // Recolour the blue enamel in the archive atlas while preserving the grip and decals.
  let blue;

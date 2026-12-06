@@ -303,3 +303,7 @@ Usage 38% → 39%. A 00:52.712 and 00:59.557–01:01.065. Recessed gallery windo
 ## Pass 20 – Trail exposure detail
 Usage 39% → 39%. The magnified opening Short at 00:00.633 reveals a defined interior and two distinguishable afterimages behind the ball. The first trail revision was too faint in a ball-centred crop. Three feathered discs now follow the ball history with measured spacing and progressively lower opacity. The full game completed 4–2 with three fast serves at 52.78–53.09 m/s and three ordinary serves at 18.44–19.15 m/s. Accept for improved trail readability. Compressed video, differing cameras and ball textures limit an exact visual comparison.
 [Ball detail](evidence/overnight/20-serve-exposures/sheet.jpg) · [60 fps comparison](evidence/overnight/20-serve-exposures/serve-comparison.mp4) · [Match](evidence/overnight/20-serve-exposures/full-game.mp4).
+
+## Pass 21 – Front row and distant seating
+Usage 39% → 39%. A 00:52.712 and 00:58.958 show one identifiable row of 3D spectators below the more distant banks of pastel seats. Removed the four additional rows of identical dark heads above the windows. Softened the distant seat paint, added eyebrows, glasses and different mouths to the facemap, and varied the hairlines. At A 00:59.557 the revised gallery has the open blue-gray bays and warm sill. The complete game finished 4–2 with six replays and zero captured errors. Accept. Spectators still read in profile towards the near end of the bench.
+[Gallery](evidence/overnight/21-crowd/sheet.jpg) · [Match](evidence/overnight/21-crowd/full-game.mp4).
