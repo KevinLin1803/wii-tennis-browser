@@ -83,18 +83,29 @@ input[type=range]{accent-color:#386546}
 #res,#gest{color:#366744}
 #side{-webkit-text-stroke-color:#234d39}
 kbd{background:#e1e9d6}
-body.live-rally .score,body:has(#replay.on) .score{opacity:0;pointer-events:none}
+body.live-rally:not(:has(#replay.on)) .score{opacity:0;pointer-events:none}
 .score{transition:opacity .16s ease-out}
 @media (prefers-reduced-motion:reduce){.score{transition:none}}
+.score{left:50%;top:8px;transform:translateX(-50%);display:flex;align-items:center;justify-content:center;gap:5px;
+ min-width:0;padding:0 9px;height:29px;background:rgba(29,32,33,.78);border:1px solid #aaafb2;border-radius:5px;color:#fff}
+.score-team{display:flex;gap:2px;align-items:center}
+.score-team img{width:29px;height:29px;object-fit:contain}
+.score .pts{min-width:24px;margin:0;text-align:center;color:white;font:600 17px/1 Arial,sans-serif;font-variant-numeric:tabular-nums}
+.score .srv{width:5px;height:5px;border:0;margin:0 2px}
+.score .call{position:absolute;width:1px;height:1px;min-height:0;clip-path:inset(50%);overflow:hidden;white-space:nowrap}
+#replay{left:0;top:auto;bottom:15px;transform:none;border:0;border-top:3px solid #bf342e;border-radius:0;
+ background:rgba(29,32,33,.84);font:italic 700 14px/1.4 Arial,sans-serif;text-transform:none;letter-spacing:.04em;padding:1px 20px 2px 29px}
+#replay::before{content:'››';left:9px;top:2px;background:none;color:#ed6960;width:auto;height:auto;margin:0;animation:none}
 </style>
 </head>
 <body>
 <div id="game"></div>
 
-<div class="score">
-  <div class="row"><span class="dot" style="background:var(--blue)"></span>You + Pip <span class="srv" id="srv0"></span><span class="pts" id="p0">0</span></div>
-  <div class="row"><span class="dot" style="background:var(--coral)"></span>Rook + Tess <span class="srv" id="srv1" style="visibility:hidden"></span><span class="pts" id="p1">0</span></div>
-  <div class="call" id="call">One game</div>
+<div class="score" aria-label="Match score">
+  <div class="score-team" aria-label="You and Pip"><img alt="You"><img alt="Pip"><span class="srv" id="srv0"></span><span class="pts" id="p0">0</span></div>
+  <span aria-hidden="true">–</span>
+  <div class="score-team" aria-label="Rook and Tess"><span class="pts" id="p1">0</span><span class="srv" id="srv1" style="visibility:hidden"></span><img alt="Rook"><img alt="Tess"></div>
+  <div class="call" id="call" role="status">One game</div>
 </div>
 <button id="menuBtn">Menu</button>
 <div id="msg"></div>
@@ -1184,6 +1195,9 @@ async function importedAsset(name){
 const monkeyScenery=[],miiSigns=[];
 function applyTheme(){
  const monkey=settings.theme==='monkey';
+ document.querySelectorAll('.score-team img').forEach((img,i)=>{
+  img.src='models/score-faces/'+(monkey?'monkey':'mii')+i+'.png';
+ });
  monkeyScenery.forEach(n=>n.visible=monkey);
  for(const panel of miiSigns){
   panel.mesh.geometry=monkey?panel.wallGeometry:panel.signGeometry;

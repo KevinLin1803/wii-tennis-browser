@@ -165,3 +165,11 @@ Usage start 28.0% (reserve 0%). Trace A 00:57.80–01:01.07: point/score from be
 Accept. Replay now selects the last strike and landing from the same pose buffer. It starts behind the receiver, then cuts to a three-quarter sideline view. Four replays ran 1.67–1.87 seconds instead of roughly 9.93 seconds each. The full win sequence now takes 83.93 seconds, with the same 4–0 result and no captured console errors. Targeted p95 submission was 1.7 ms before and 1.6 ms after. The procedural fallback reached a rally with the loader intentionally disabled, logging its three expected asset-load failures.
 [Comparison](evidence/overnight/05-replay/sheet.jpg) · [Full game](evidence/overnight/05-replay/full-game.mp4) · [Key moments](evidence/overnight/05-replay/playthrough.jpg).
 Usage 28.0% → 29.0% (cost 1.0%). Pre-recording gate 29.0%.
+
+## Pass 06 – Score strip and replay identifier
+
+Usage start 29.0% (reserve 1.0%). Compared A 00:43.02, 00:58.03–00:59.56 and 01:01.07. The reference puts the two pairs of faces around the score at the top centre. The score remains readable during the short replay, whose label sits at the lower left. The baseline has a tall team list in the upper-left corner before the serve, no score in replay, and a large centred replay badge.
+
+Accept. Four rendered player portraits now identify the two teams around a compact centred score. Scores stay hidden in live rallies and visible during the replay. The replay identifier moved to the lower left. The three-frame comparison now shows the same hierarchy as the source. The game generated the portrait PNGs from its existing rigs for both themes. Full 4–0 game, no captured console errors, four replays; deuce/advantage and trajectory checks passed.
+[Comparison](evidence/overnight/06-score-strip/sheet.jpg) · [Full game](evidence/overnight/06-score-strip/full-game.mp4) · [Key moments](evidence/overnight/06-score-strip/playthrough.jpg).
+Usage 29.0% → 29.0% (cost 0.0%). Pre-recording gate 29.0%.
