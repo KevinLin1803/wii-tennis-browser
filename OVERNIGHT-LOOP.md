@@ -295,3 +295,7 @@ Usage 38% → 38%. Compared A 00:38.250 and 00:42.950. Replaced the continuous o
 ## Pass 18 – Stand lighting, gallery and spectators
 Usage 38% → 38%. Compared A 00:52.712 and 00:59.557. The sampled baseline board moved from RGB (39,71,36) to (74,105,72), against the shaded reference (70,101,69). Subdued the high-contrast polygon pattern in the upper gallery, narrowed the hedge crowns and added facial features to the instanced crowd. An independent reviewer accepted the baseline and found the sideline still too dark by roughly 8–15 levels. The 60 fps full game reached 4–2, six replays, no captured errors.
 [Comparison](evidence/overnight/18-stands/sheet.jpg) · [Full game](evidence/overnight/18-stands/full-game.mp4).
+
+## Pass 19 – Courtside gallery windows and first row
+Usage 38% → 39%. A 00:52.712 and 00:59.557–01:01.065. Recessed gallery windows now grade from blue-gray at the eave to a light reflection above the warm sill. Lowered the front row slightly behind the board and broke up the repeated complexion pattern. The paired rings seen in the original replay stay at the same screen coordinates during the camera cut; they belong to the HUD. Accepted after the complete 4–2 match, six replays and no captured errors. The upper-tier spacing and roof framing still differ.
+[Stand comparison](evidence/overnight/19-gallery/sheet.jpg) · [Match](evidence/overnight/19-gallery/full-game.mp4).

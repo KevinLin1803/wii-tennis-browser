@@ -1366,16 +1366,17 @@ async function installVenue(){
     miiSigns.push({mesh:n,wallGeometry,wallMaterial,signGeometry:n.geometry,signMaterial:n.material});
    }
    if(n.isMesh && (n.material.name==='tns_IN_e1a' || n.material.name==='tns_logo_d' || /^tns_S_(tree|a)$/.test(n.material.name)))n.visible=false;
-   if(n.isMesh && /^tns_(gallery|WALL|tree|logo)/.test(n.material.name)){
+   if(n.isMesh && /^tns_(gallery|WALL|tree|logo|window)/.test(n.material.name)){
     const material=n.material;
     if(material.map)material.map.anisotropy=renderer.capabilities.getMaxAnisotropy();
     // Shade the baked venue atlas by face direction and height above the turf.
     // Use model-space light because the court has a fixed quarter-turn in the scene.
     material.onBeforeCompile=shader=>{
      shader.uniforms.sageWall={value:/^tns_(WALL_a|logo)/.test(material.name)?1:0};
+     shader.uniforms.clubWindow={value:material.name==='tns_window_a'?1:0};
      shader.uniforms.upperSeats={value:material.name==='tns_gallery_a'?1:0};
      shader.vertexShader='varying vec3 vVenuePos; varying vec3 vVenueNormal;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vVenuePos=position; vVenueNormal=normal;');
-     shader.fragmentShader='uniform float sageWall; uniform float upperSeats; varying vec3 vVenuePos; varying vec3 vVenueNormal;\n'+shader.fragmentShader.replace('#include <map_fragment>', `
+     shader.fragmentShader='uniform float sageWall; uniform float clubWindow; uniform float upperSeats; varying vec3 vVenuePos; varying vec3 vVenueNormal;\n'+shader.fragmentShader.replace('#include <map_fragment>', `
       #include <map_fragment>
       float sunlit=max(dot(normalize(vVenueNormal),normalize(vec3(-.45,.84,-.30))),0.);
       float sky=smoothstep(0.,.38,vVenuePos.y);
@@ -1386,6 +1387,12 @@ async function installVenue(){
       diffuseColor.rgb+=sageWall*vec3(.134,.134,.138)*(1.-smoothstep(.48,.94,luminance));
       vec3 shadedSeats=mix(vec3(.32,.38,.40),vec3(.62,.66,.64),luminance);
       diffuseColor.rgb=mix(diffuseColor.rgb,shadedSeats,.84*upperSeats);
+      // Reflected sky darkens towards the eave above each recessed window.
+      float inStand=1.-smoothstep(.01,.035,abs(abs(vVenuePos.z)-1.24));
+      float windowY=smoothstep(.10,.205,vVenuePos.y);
+      vec3 glass=mix(vec3(.75,.79,.77),vec3(.32,.38,.45),windowY)+.10*(luminance-.35);
+      diffuseColor.rgb=mix(diffuseColor.rgb,glass,clubWindow*inStand);
+      diffuseColor.rgb+=.035*sageWall*inStand*(1.-smoothstep(.45,.9,luminance));
      `);
     };
     material.extensions={...material.extensions,derivatives:true};
@@ -1441,7 +1448,9 @@ async function installVenue(){
  for(const side of [-1,1]){
   parkBox(side*10.15,.46,0,.78,.92,32,0x829b8d);
   parkBox(side*10.15,.95,0,.88,.07,32,0xc5c8a6);
-  for(let z=-15.4;z<=15.4;z+=.87)seats.push([side*10.15,1.05,z]);
+  // Warm sill behind the front row, at the foot of the recessed gallery windows.
+  parkBox(side*11.60,1.035,0,.25,.065,32,0xd7bd80);
+  for(let z=-15.4;z<=15.4;z+=.87)seats.push([side*10.15,.91,z]);
  }
  let bodyGeometry=new THREE.CylinderGeometry(.14,.205,.51,12),handGeometry;
  try{
@@ -1483,10 +1492,11 @@ async function installVenue(){
  const pose=new THREE.Object3D(),color=new THREE.Color();
  seats.forEach(([x,y,z],i)=>{
   const facing=Math.atan2(-x,-z);
+  const complexion=(i*13+Math.floor(i/7))%skinCols.length;
   pose.position.set(x,y+.24,z);pose.rotation.y=facing;
   pose.scale.set(1,1,.82);pose.updateMatrix();fans.setMatrixAt(i,pose.matrix);
   fans.setColorAt(i,color.setHex(crowdShirts[i%crowdShirts.length]));
-  if(hands){hands.setMatrixAt(i,pose.matrix);hands.setColorAt(i,color.setHex(skinCols[i%skinCols.length]))}
+  if(hands){hands.setMatrixAt(i,pose.matrix);hands.setColorAt(i,color.setHex(skinCols[complexion]))}
   pose.position.y=y+.67;pose.scale.set(1,1.1,1);pose.updateMatrix();
   heads.setMatrixAt(i,pose.matrix);hair.setMatrixAt(i,pose.matrix);
   for(let e=0;e<2;e++){
@@ -1494,7 +1504,7 @@ async function installVenue(){
    pose.position.set(x+Math.cos(facing)*offset,y+.67,z-Math.sin(facing)*offset);
    pose.updateMatrix();ears.setMatrixAt(i*2+e,pose.matrix);
   }
-  heads.setColorAt(i,color.setHex(skinCols[i%skinCols.length]));
+  heads.setColorAt(i,color.setHex(skinCols[complexion]));
   hair.setColorAt(i,color.setHex([0x37291e,0x191916,0x6a452d,0x967440][i%4]));
  });
  scene.add(fans,heads,hair,ears);monkeyScenery.push(ears);applyTheme();
