@@ -1681,7 +1681,7 @@ function fault(){ball.live=false;S.faults++;S.plan=null;
  if(S.faults>=2){pointWon(1,'Double fault');return}
  S.state='between';bigMsg('Fault');speak('Fault');later(1.7,setupServe)}
 function pointWon(t,reason){
- ball.live=false;S.pointAt=S.time;S.state='between';S.plan=null;S.pts[t]++;S.faults=0;
+ ball.live=false;S.pointAt=S.time;S.pointPos=ball.pos.clone();S.state='between';S.plan=null;S.pts[t]++;S.faults=0;
  bigMsg(reason);sfx.crowd(t===0?1:.5);cheerAmt=t===0?1:.45;updateScore();
  const call=callText();$('call').textContent=call;
  later(1.1,()=>speak(call));
@@ -1821,14 +1821,22 @@ const Replay={HZ:30,SEC:5,SLOW:.65,on:false,buf:[],n:0,head:0,acc:0,nodes:[],key
  qa:new THREE.Quaternion(),qb:new THREE.Quaternion(),
  sync(){const ks=players.map(p=>p.mesh&&p.mesh.g);if(this.nodes.length&&ks.every((k,i)=>k===this.keys[i]))return;
   this.keys=ks;this.nodes=[ballM,ballSh];players.forEach(p=>p.mesh.g.traverse(o=>this.nodes.push(o)));
-  this.buf=Array.from({length:this.HZ*this.SEC},()=>new Float32Array(this.nodes.length*7));this.live=new Float32Array(this.nodes.length*7);this.clear()},
+  this.times=new Float64Array(this.HZ*this.SEC);this.buf=Array.from({length:this.HZ*this.SEC},()=>new Float32Array(this.nodes.length*7));this.live=new Float32Array(this.nodes.length*7);this.clear()},
  clear(){this.n=0;this.head=0;this.acc=0},
  snap(a){this.nodes.forEach((o,j)=>{o.position.toArray(a,j*7);o.quaternion.toArray(a,j*7+3)});return a},
  put(a){this.nodes.forEach((o,j)=>{o.position.fromArray(a,j*7);o.quaternion.fromArray(a,j*7+3)})},
  record(dt){const cap=this.HZ*this.SEC;this.sync(); // if a model was swapped mid-point, sync() wiped the buffer and recording starts over
-  this.acc+=dt;if(this.n&&this.acc<1/this.HZ)return;this.acc=this.n?this.acc%(1/this.HZ):0;
+  this.acc+=dt;if(this.n&&this.acc+1e-8<1/this.HZ)return;this.acc=this.n?Math.max(0,this.acc-1/this.HZ):0;
+  this.times[this.head]=S.time;
   this.snap(this.buf[this.head]);this.head=(this.head+1)%cap;this.n=Math.min(this.n+1,cap)},
  at(i){const cap=this.buf.length;return this.buf[(this.head-this.n+i+cap*2)%cap]},
+ timeAt(i){return this.times[(this.head-this.n+i+this.buf.length)%this.buf.length]},
+ frameAt(time){
+  let lo=0,hi=this.n-1;
+  while(lo+1<hi){const mid=(lo+hi)>>1;if(this.timeAt(mid)<=time)lo=mid;else hi=mid}
+  const span=this.timeAt(hi)-this.timeAt(lo);
+  return span?lo+clamp((time-this.timeAt(lo))/span,0,1):hi;
+ },
  apply(f){const i=Math.min(Math.floor(f),this.n-1),k=f-i,a=this.at(i),b=this.at(Math.min(i+1,this.n-1));
   this.nodes.forEach((o,j)=>{const q=j*7;o.position.set(lerp(a[q],b[q],k),lerp(a[q+1],b[q+1],k),lerp(a[q+2],b[q+2],k));
    o.quaternion.copy(this.qa.fromArray(a,q+3).slerp(this.qb.fromArray(b,q+3),k))});
@@ -1836,23 +1844,23 @@ const Replay={HZ:30,SEC:5,SLOW:.65,on:false,buf:[],n:0,head:0,acc:0,nodes:[],key
  play(next){this.sync();
   if(this.n<this.HZ){later(1.8,next);return} // under 1 s recorded (e.g. models just loaded): no replay
   // Keep the final stroke and its landing, excluding the score announcement delay.
-  const end=clamp(this.n-1-Math.round((S.time-S.pointAt-.12)*this.HZ),1,this.n-1);
+  const end=Math.min(this.timeAt(this.n-1),S.pointAt+.12);
   const lead=clamp(S.pointAt-S.lastHitAt+.22,1.05,2.05);
-  this.startFrame=Math.max(0,end-Math.round(lead*this.HZ));
-  this.on=true;this.next=next;this.t=0;this.len=(end-this.startFrame)/this.HZ;this.snap(this.live);
+  this.startTime=Math.max(this.timeAt(0),end-lead);
+  this.on=true;this.next=next;this.t=0;this.len=end-this.startTime;this.snap(this.live);
   this.camSave={p:camera.position.clone(),q:camera.quaternion.clone()};
-  this.apply(this.startFrame);
-  const landing=this.at(end),endSide=landing[2]>=0?1:-1;
-  this.cam.set(11.8*endSide,3.4,endSide*(Math.min(12,Math.abs(landing[2]))+7.2));
-  this.look.set(landing[0]*.4,.85,landing[2]*.65);
+  this.apply(this.frameAt(this.startTime));
+  const landing=S.pointPos,endSide=landing.z>=0?1:-1;
+  this.cam.set(landing.x+(landing.x<0?9:-9),3.8,landing.z+endSide*5.7);
+  this.look.set(landing.x,.62,landing.z);
   msgTimer=0;$('msg').classList.remove('on');$('fb').classList.remove('on');$('side').classList.remove('on');
   $('replay').classList.add('on');setHint(settings.mode==='cam'?'Raise your racket hand to skip':'Press Space or click to skip')},
  update(dt){if(players.some((p,i)=>p.mesh.g!==this.keys[i])){this.finish();return} // a model finished loading mid-replay: stop, show the live scene
   this.t+=dt*this.SLOW;if(this.t>=this.len){this.finish();return}
-  this.apply(this.startFrame+this.t*this.HZ);
+  this.apply(this.frameAt(this.startTime+this.t));
   if(this.t>.25){
    const b=ballM.position;
-   this.look.lerp(new THREE.Vector3(b.x*.60,.85,b.z*.72),1-Math.exp(-5*dt));
+   this.look.lerp(new THREE.Vector3(lerp(S.pointPos.x,b.x,.73),clamp(b.y,.50,1.4),lerp(S.pointPos.z,b.z,.73)),1-Math.exp(-5*dt));
    camera.position.copy(this.cam);camera.lookAt(this.look);
   }},
  finish(run=true){if(!this.on)return;this.on=false;this.put(this.live);

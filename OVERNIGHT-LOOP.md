@@ -205,3 +205,19 @@ Usage start 30.0%, reserve 0.0%. Compare A 00:44.48 (blue near-side player racke
 Accept. In the side replay, the far team's racket has a lighter silver rim like the reference. Its grip stays dark and the player's blue racket remains identifiable at the baseline. The full 4–0 game completed without errors.
 [Comparison](evidence/overnight/10-rackets/sheet.jpg) · [Key moments](evidence/overnight/10-rackets/playthrough.jpg) · [Full game](evidence/overnight/10-rackets/full-game.mp4).
 Usage 30.0% → 30.0% (cost 0.0%). Pre-recording gate 30.0%.
+
+## Pass 11 – Track the decisive bounce in replay
+
+Usage start 30.0%, reserve 0.0%. A 00:59.56–01:00.16 keeps the ball and both defenders in the frame beyond the net. Our corresponding sideline shot is aimed across the front player and the net, with the ball leaving frame. Test a position outside the opposite sideline and keep the ball in the central region of the shot.
+
+Reject. Moving the camera across the net and tracking the ball exposed both defenders, but the decisive ball became smaller against the crowd and the net still occupied the foreground. The last frames of the first two replays make this particularly clear. Reverted the camera experiment. Full game 4–0, four replays, no errors.
+[Comparison](evidence/overnight/11-replay-ball/sheet.jpg) · [Two landings](evidence/overnight/11-replay-ball/landings.jpg) · [Trial recording](evidence/overnight/11-replay-ball/full-game.mp4).
+Usage 30.0% → 30.0% (cost 0.0%). Pre-recording gate 30.0%.
+
+## Pass 12 – Frame the ball at its actual landing position
+
+Usage start 30.0%, reserve 0.0%. A 00:59.56–01:00.16 shows a relatively large ball outlined against the court, with defenders on either side. Pass 11 lost the ball against the seating. Try a closer, elevated angle from the same side as the winning bounce, looking down the baseline. Judge both ball visibility and the reference composition at two different points.
+
+Accept. A timestamp diagnostic found the old replay picked a frame with the ball 2.13 m high and on the wrong half for point one. The new replay reads actual sample times and the scored bounce location. The ball now finishes against turf, with the landing lines and nearest defender readable in points two, three and four. The first close-up clips a defender at the left edge. The complete match reached 4–2, six replays, 107.4 seconds, p95 render submission 1.0 ms and no errors. The seed was identical but match events after replay diverged. The same endpoint index across recordings does not guarantee the same shot.
+[Comparison](evidence/overnight/12-replay-close/sheet.jpg) · [First four landings](evidence/overnight/12-replay-close/landings.jpg) · [Key moments](evidence/overnight/12-replay-close/playthrough.jpg) · [Full game](evidence/overnight/12-replay-close/full-game.mp4).
+Usage 30.0% → 30.0% (cost 0.0%). Pre-recording gate 30.0%.
