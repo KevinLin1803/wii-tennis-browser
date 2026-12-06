@@ -146,10 +146,10 @@ body.live-rally:not(:has(#replay.on)) .score{opacity:0;pointer-events:none}
         <li>Stand 1.5 to 2 m from the laptop, facing it, with your head, shoulders and racket hand in frame.</li>
         <li>Your player runs to the ball on their own. You only time the swing.</li>
         <li><b>Get ready:</b> you start in the ready position, racket held in the middle. Moving your hand sideways moves your racket but doesn't hit, unless it's a fast sweep all the way from one side of your body to the other.</li>
-        <li><b>Hit:</b> when the ball reaches you, make one quick swing in any direction. The game picks forehand or backhand for you. Sweep left or right to aim toward that sideline. Swing straight forward to send the ball down your current line. Speed adds power.</li>
+        <li><b>Hit:</b> when the ball reaches you, make one quick swing in any direction. The game picks forehand or backhand for you. Sweep left or right to aim toward that sideline. Swing straight forward to send the ball down your current line. Lift through the ball for a lob, or cut down across it for a low slice. Speed adds power.</li>
         <li><b>Serve:</b> raise your racket hand above your head to toss, then swing down or forward as the ball peaks.</li>
         <li>On a serve, angle your swing to place it left or right within the diagonal service box. With the keyboard, timing still controls placement.</li>
-        <li>Keyboard: <kbd>←</kbd> <kbd>→</kbd> swing on that side, <kbd>Space</kbd> toss and serve, hold <kbd>Shift</kbd> for power, <kbd>Esc</kbd> for menu.</li>
+        <li>Keyboard: <kbd>←</kbd> <kbd>→</kbd> swing on that side, <kbd>↑</kbd> lob, <kbd>↓</kbd> slice, <kbd>Space</kbd> toss and serve, hold <kbd>Shift</kbd> for power, <kbd>Esc</kbd> for menu.</li>
       </ul>
     </details>
   </div>
@@ -1693,7 +1693,7 @@ function setupServe(){
  S.state='serveReady';S.plan=null;S.side=(S.pts[0]+S.pts[1])%2===0?'deuce':'ad';
  const d=S.side==='deuce'?1:-1;
  place(you,d*1.0,12.45);place(players[1],-d*2.2,4.6);place(players[2],-d*2.9,-12.1);place(players[3],d*2.0,-4.8);
- ball.live=false;historyCount=0;ball.held=true;ball.serve=false;ball.rallyFlight=false;ball.spinRate=0;ball.vel.set(0,0,0);
+ ball.live=false;historyCount=0;ball.held=true;ball.serve=false;ball.rallyFlight=false;ball.shape='drive';ball.spinRate=0;ball.vel.set(0,0,0);
  setHint(S.faults?'Second serve. Raise your racket hand to toss':(settings.mode==='cam'?'Raise your racket hand above your head to toss':'Press Space to toss, Space again to serve'));
 }
 function toss(){if(S.state!=='serveReady'||S.paused)return;S.state='toss';S.tossAt=performance.now();ball.held=false;const r=rside(you);
@@ -1717,9 +1717,9 @@ function advanceFlight(pos,vel,dt,rally,gravity){
  pos.y+=vel.y*dt-.5*gravity*dt*dt;
  vel.x/=1+q;vel.z/=1+q;vel.y-=gravity*dt;
 }
-function rebound(velocity,rally){
- const retention=rally?.91:.8;
- velocity.x*=retention;velocity.z*=retention;velocity.y*=rally?-.74:-.7;
+function rebound(velocity,rally,shape){
+ const retention=shape==='slice'?.84:rally?.91:.8;
+ velocity.x*=retention;velocity.z*=retention;velocity.y*=shape==='slice'?-.49:rally?-.74:-.7;
 }
 // Stop at first ground contact so scoring and the rebound use the same location.
 function groundContactTime(pos,vel,dt,gravity){
@@ -1736,7 +1736,7 @@ function simulate(){const p=ball.pos.clone(),v=ball.vel.clone(),out=[];let b=0;
   advanceFlight(p,v,impact??DT,rally,g);
   let landing;
   if(impact!==null){
-   p.y=BR;landing={x:p.x,z:p.z};rebound(v,rally);b++;
+   p.y=BR;landing={x:p.x,z:p.z};rebound(v,rally,ball.shape);b++;
    advanceFlight(p,v,DT-impact,rally,g);
   }
   out.push({x:p.x,y:p.y,z:p.z,vy:v.y,b,landing});if(b>=2)break
@@ -1770,11 +1770,12 @@ function shoot(p,tg,t,o={}){
   }
   break;
  }
- historyCount=0;ball.fastServe=!!o.fast;ball.rallyFlight=rally;
+ historyCount=0;ball.fastServe=!!o.fast;ball.rallyFlight=rally;ball.shape=o.shape||'drive';
  // The seam is visible in the footage, but its RPM cannot be resolved.
  // Use a readable topspin about the cross-flight axis, recorded by instant replay.
  ball.spinAxis.set(v.z,0,-v.x).normalize();
  ball.spinRate=clamp(Math.hypot(v.x,v.z)*.75,6,27);
+ if(ball.shape==='slice')ball.spinAxis.negate();
  const incoming=ball.vel.clone().normalize();
  ball.vel.copy(v);ball.live=true;ball.held=false;ball.lastTeam=p.team;ball.bounces=0;ball.serve=!!o.serve;ball.box=o.box||null;
  S.lastHitAt=S.time;S.state='rally';startSwing(p,o.stroke||'forehand');const ground=S.plan?.hitter===p&&S.plan.mode==='ground';
@@ -1840,11 +1841,28 @@ function planReceive(){
  }
  S.plan={hitter:b,mode,pt,stroke,wide,arrival:S.time+seconds};
 }
+function returnTime(from,target,power,pace,shape){
+ if(shape==='lob'){
+  const apex=Math.max(from.y+.8,4.2+.52*(power-1));
+  return Math.sqrt(2*(apex-from.y)/rallyGravity)+Math.sqrt(2*(apex-BR)/rallyGravity);
+ }
+ const time=rallyFlightTime(from,target,power,pace);
+ return shape==='slice'?Math.max(.78,time*1.12):time;
+}
 function aiHit(h,mode){
- const s=side(h.team),L=lvl(h);let tx=rand(-L.aimX,L.aimX),tz=-s*(mode==='volley'?rand(5.5,9.5):rand(L.deep[0],L.deep[1]));
+ const s=side(h.team),L=lvl(h),netPlayer=front(1-h.team);
+ const exposed=Math.abs(netPlayer.pos.x-ball.pos.x)<3.0;
+ const draw=Math.random();
+ const shape=mode==='ground'&&draw<(exposed?.24:.09)?'lob':draw>.80?'slice':'drive';
+ let tx=rand(-L.aimX,L.aimX),tz=-s*(mode==='volley'?rand(5.5,9.5):rand(L.deep[0],L.deep[1]));
+ if(shape==='lob')tz=-s*rand(8.8,11.1);
+ if(shape==='slice'){
+  tx=(ball.pos.x>=0?-1:1)*rand(L.aimX*.60,L.aimX);
+  tz=-s*rand(3.8,6.7);
+ }
  if(Math.random()<L.err){if(Math.random()<.5)tx=(Math.sign(tx)||1)*rand(5.8,6.8);else tz=-s*rand(12.3,13.2)}
- const rel=(ball.pos.x-h.pos.x)*rside(h);
- shoot(h,{x:tx,z:tz},rallyFlightTime(ball.pos,{x:tx,z:tz},1.4,L.pace),{stroke:rel>=0?'forehand':'backhand',power:1.4});
+ const target={x:tx,z:tz},rel=(ball.pos.x-h.pos.x)*rside(h);
+ shoot(h,target,returnTime(ball.pos,target,1.4,L.pace,shape),{stroke:rel>=0?'forehand':'backhand',power:1.4,shape});
 }
 function serveHit(power,aim=0){
  if(you.serveLaunch)return;
@@ -1893,10 +1911,12 @@ function humanHit(g){
  const aimX=Number.isFinite(g.aim)
   ?lerp(straight,Math.sign(g.aim)*(HW-.35),Math.abs(g.aim))
   :r*(need==='forehand'?1:-1)*e*4.4;
- const tx=aimX+gauss()*(Number.isFinite(g.aim)?.16:.4),tz=-(8+(p-1)*2.1)+gauss()*.5*(p-.7),t=rallyFlightTime(b,{x:tx,z:tz},p);
+ const shape=g.shape||'drive',tx=aimX+gauss()*(Number.isFinite(g.aim)?.16:.4);
+ const depth=shape==='slice'?4.4+.9*(p-1):shape==='lob'?9.5+.8*(p-1):8+(p-1)*2.1;
+ const target={x:tx,z:-depth+gauss()*.5*(p-.7)},t=returnTime(b,target,p,1,shape);
  feedback(Math.abs(e)<.25?'Perfect!':e<-.6?'Early':e>.6?'Late':'');
  if(g.src==='cam')ball.pos.set(b.x,Math.max(b.y,BR),b.z); // rewind the ball to where it was when you really swung, so it isn't hit from behind you
- shoot(you,{x:tx,z:tz},t,{stroke:g.type==='serve'&&b.y>=1.5?'serve':need,power:p}); // overhead look only when the ball is high
+ shoot(you,target,t,{stroke:g.type==='serve'&&b.y>=1.5?'serve':need,power:p,shape}); // overhead look only when the ball is high
 }
 function onSwing(g){
  showGesture(g);
@@ -1956,7 +1976,7 @@ function step(dt){
   if(ball.spinRate)ballM.rotateOnWorldAxis(ball.spinAxis,ball.spinRate*dt);
   if(prevZ*ball.pos.z<=0&&prevZ!==0&&Math.abs(ball.pos.x)<NET_HALF){const nh=netHeight(ball.pos.x);
    if(ball.pos.y-BR*.5<nh){ball.pos.z=Math.sign(prevZ)*.08;ball.vel.z*=-.15;ball.vel.x*=.3;ball.vel.y=Math.min(ball.vel.y,.5);sfx.net()}}
-  if((impact!==null||ball.pos.y<BR)&&ball.vel.y<0){const vy=ball.vel.y;ball.pos.y=BR;rebound(ball.vel,ball.rallyFlight);ball.spinRate*=.86;
+  if((impact!==null||ball.pos.y<BR)&&ball.vel.y<0){const vy=ball.vel.y;ball.pos.y=BR;rebound(ball.vel,ball.rallyFlight,ball.shape);ball.spinRate*=.86;
    if(Math.abs(ball.vel.y)<.4){ball.vel.y=0;ball.vel.x*=.95;ball.vel.z*=.95}onBounce(vy);
    if(impact!==null)advanceFlight(ball.pos,ball.vel,dt-impact,ball.rallyFlight,gravity);
   }
@@ -2213,7 +2233,11 @@ const Gest={hist:[],last:0,lock:{type:'',until:0},side:'ready',
    if(!this.winAt)this.winAt=t; // speed only counts from samples inside the window, so the tail of a take-back can't fire
    const r0=this.hist.find(q=>q.t>=Math.max(t-140,this.winAt)),dw=(t-r0.t)/1000;
    const spd=dw<.045?0:Math.hypot(s-r0.s,h-r0.h,d-r0.d)/dw,Tspd=5.5/settings.sens;
-   if(spd>Tspd)g={type:maxH>.9&&-vh>Math.abs(vs)?'serve':'ready',speed:spd,ref:Tspd,aim:swingAim(H*(s-r0.s),h-r0.h,d-r0.d)}} // high + mostly downward = overhead look
+   if(spd>Tspd){
+    const rise=h-r0.h,reach=Math.hypot(s-r0.s,d-r0.d),overhead=maxH>.9&&-vh>Math.abs(vs);
+    const shape=overhead?'drive':rise>reach*.8?'lob':rise<-reach*.65?'slice':'drive';
+    g={type:overhead?'serve':'ready',shape,speed:spd,ref:Tspd,aim:swingAim(H*(s-r0.s),rise,d-r0.d)};
+   }} // high + mostly downward = overhead look
   if(g&&t<this.lock.until&&(this.lock.type==='*'||this.lock.type===g.type))g=null;
   if(g){this.last=t;this.lock={type:S.state==='toss'?'*':'',until:t+900};
    g.power=clamp(g.speed/(g.ref||T),1,2.4);g.src='cam';onSwing(g)}
@@ -2266,6 +2290,9 @@ addEventListener('keydown',e=>{
  if(Replay.on){if(e.key===' '||e.key==='Enter'){e.preventDefault();Replay.skip()}return}
  const pw=e.shiftKey?2.2:1.6;
  if(e.key===' '){e.preventDefault();if(S.state==='serveReady')toss();else onSwing({type:'serve',power:pw,src:'key'})}
+ else if(S.state==='rally'&&(e.key==='ArrowUp'||e.key==='ArrowDown')){
+  e.preventDefault();onSwing({type:'ready',shape:e.key==='ArrowUp'?'lob':'slice',power:pw,src:'key'});
+ }
  else if(e.key==='ArrowRight'||e.key==='d'||e.key==='ArrowLeft'||e.key==='a'){e.preventDefault();
   const dir=(e.key==='ArrowRight'||e.key==='d')?1:-1;onSwing({type:dir===settings.hand?'forehand':'backhand',power:pw,src:'key'})}
 });

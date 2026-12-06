@@ -326,3 +326,7 @@ The remaining fidelity limits are the original facial profiles (A 00:22.247, 00:
 ## Pass 24 – Mii eyes from the original frames
 Usage 40% → 41%. A 00:22.247 and 00:42.950. Registered eye pixels from the 1920×1080 source video to the existing head UVs. Kept each role's lash line, pupil and sclera; reduced secondary lighting over the eye ink. Rejected the original cached comparison after the rendered image hashes matched. An independent review of a fresh capture located the Sarah and Elisa pupil offsets; corrected against the source. Accepted after a 4–2 game and six replays with zero captured errors. New portrait assets use the same model. The screenshot dimensions include the original video’s own upscaling.
 [Wii / before / after](evidence/overnight/24-eyes/sheet.jpg) · [Match](evidence/overnight/24-eyes/full-game.mp4).
+
+## Pass 25 – Playable lobs and slices
+Usage 41% → 42%. Compared A 02:13–02:19 for the contrast between baseline and angled returns. Added keyboard and camera swing choices for a high deep lob and a short backspin slice; CPU selection depends on court position. Launch, predicted bounce and live bounce share the same shape. The recorded 4–1 game mixed 24 drives, 20 slices and 13 lobs. Median first-bounce prediction: lob 1.43 s and 4.51 m peak, drive .82 s and 1.84 m peak, slice .78 s and .57 m rebound height. These are measured in-game values. All 144 existing ball-flight fixtures passed.
+[Game](evidence/overnight/25-shot-variety/full-game.mp4) · [Key moments](evidence/overnight/25-shot-variety/playthrough.jpg).
