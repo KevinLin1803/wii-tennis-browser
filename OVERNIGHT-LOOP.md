@@ -282,3 +282,8 @@ Stopped after verifying the requested changes together. Weekly usage went from 3
 ## Pass 15 – Opening fast serve in the new Short
 Reference _TjoY5VyTKk 00:00.55–00:01.05. The opening strike shows pale yellow overlapping afterimages. Replaced the long cone with four fading ball-sized exposures along the recorded path. The first apex serve landed four game frames sooner (21 vs 25 at 60 fps), at a measured 52.88 vs 44.43 m/s. The seeded 4–2 game reached the win screen without captured errors. Accept the shorter translucent trail and quicker first bounce. The compressed footage does not support pixel identity.
 [Frames](evidence/overnight/15-short-serve/sheet.jpg) · [Full game](evidence/overnight/15-short-serve/full-game.mp4).
+Pass 15 weekly usage 36% → 36% (cost 0). Both preflights passed.
+
+## Pass 16 – Facial marks, profiles and hairlines
+Usage 36% → 37%. Compared A 00:22.247, 00:38.250 and 00:42.950. Two independent reviewers assessed three successive revisions. Fixed the exposed scalp in the first Elisa render, corrected the lower face registration, reshaped the fringes, and reduced skin highlights. The two blue slots correspond to Mike in this recording, with Sarah and Elisa across the net. Each head retains the gameplay rig. HUD portraits are rendered from the revised game models. Accept after the seeded 4–2 match with six replays and zero captured errors. Mean frontal feature correlation improved from .156 to .756. Held-out three-quarter review still shows a cheek seam on Sarah. Different original Wii captures of Mike scored .867. The 98% target remains unverified.
+[Faces](evidence/overnight/16-faces/sheet.jpg) · [Independent measurements](evidence/overnight/16-faces/reviews.md) · [Match](evidence/overnight/16-faces/full-game.mp4).

@@ -487,36 +487,53 @@ function addMonkeyAppearance(model,o){
  body.castShadow=true;chest.add(body);model.userData.monkeyTorso=body;
  stroke(mount(pelvis),[[0,.54,-.075],[.01,.45,-.26],[.12,.42,-.38],[.21,.52,-.42],[.21,.63,-.39],[.14,.67,-.35],[.10,.62,-.35]],.037,fur);
 }
-// Shape the skinned facial features in bind space so they follow every head pose.
-const miiFaces={
- You:{eye:1.15,height:.88,brow:-.10,mouth:.92,smile:.007},
- Pip:{eye:1.38,height:1.03,brow:.10,mouth:1.12,smile:.019},
- Rook:{eye:1.28,height:.72,brow:.24,mouth:1.22,smile:-.009},
- Tess:{eye:1.12,height:1.10,brow:-.16,mouth:.94,smile:.015}
+// UVs are evaluated in the head's bind pose, so the facial marks follow the rig.
+const playerFaces={You:'mike',Pip:'mike',Rook:'sarah',Tess:'elisa'};
+const faceLooks={
+ mike:{skin:0xb78a72,hair:0x75523c},
+ sarah:{skin:0x60402f,hair:0x1e191b},
+ elisa:{skin:0xbba38e,hair:0x634734}
 };
-function addMiiGlasses(model){
- const head=model.getObjectByName('Head'),sk=head.skeleton,joint=head.geometry.attributes.skinIndex.getX(0);
- const frames=new THREE.Group(),ink=new THREE.MeshLambertMaterial({color:0x47342c});
- frames.applyMatrix4(sk.boneInverses[joint]);sk.bones[joint].add(frames);
- for(const side of [-1,1]){
-  const rim=new THREE.Mesh(new THREE.TorusGeometry(.066,.007,7,24),ink);
-  rim.scale.set(1.14,.73,1);rim.rotation.y=side*.25;
-  rim.position.set(side*.092,1.459,.259);frames.add(rim);
- }
- const bridge=new THREE.Mesh(new THREE.BoxGeometry(.046,.010,.011),ink);
- bridge.position.set(0,1.47,.274);frames.add(bridge);
-}
-function shapeMiiFace(mesh,profile){
- const brow=mesh.name.startsWith('Eyebrow'),eye=!brow&&mesh.name.startsWith('Eye'),mouth=mesh.name==='Mouth';
- if(!brow&&!eye&&!mouth)return;
- const geom=mesh.geometry.clone(),pos=geom.attributes.position;
+const faceMaps={};
+function dressMiiHead(model,id){
+ const head=model.getObjectByName('Head'),look=faceLooks[id],map=faceMaps[id];
+ if(!map)return;
+ model.traverse(n=>{
+  if(!n.isMesh)return;
+  if(n.name==='Head'||n.name==='Nose'||n.name.startsWith('Floating_hand'))n.material.color.setHex(look.skin);
+  if(n.name==='Mouth'||n.name.startsWith('Eye'))n.visible=false;
+ });
+ const hair=model.getObjectByName('Hair');
+ hair.material.color.setHex(look.hair);hair.material.roughness=.8;
+ const geo=hair.geometry.clone(),pos=geo.attributes.position;
  for(let i=0;i<pos.count;i++){
-  const x=pos.getX(i),y=pos.getY(i),side=Math.sign(x),offset=x-side*.091;
-  if(mouth)pos.setXYZ(i,x*profile.mouth,y+profile.smile*(x/.061)**2,pos.getZ(i)+.004);
-  else if(brow)pos.setXYZ(i,side*.091+offset*1.12,y-.013+profile.brow*side*offset,pos.getZ(i)+.007);
-  else pos.setXYZ(i,side*.091+offset*profile.eye,1.458+(y-1.458)*profile.height,pos.getZ(i)+.005);
+  const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i);
+  const fringe=clamp((z+.05)/.25,0,1)*clamp((1.73-y)/.23,0,1);
+  if(id==='mike')pos.setY(i,y+.088*fringe+.045*Math.pow(Math.abs(Math.sin(x*52+z*21)),3)*clamp((y-1.65)/.07,0,1));
+  if(id==='mike'&&z<.12)pos.setY(i,pos.getY(i)+.085*clamp((1.54-y)/.25,0,1));
+  if(id==='mike'&&z>.16&&y<1.62)pos.setY(i,lerp(pos.getY(i),1.565+.048*(x/.24)**2,fringe*.87));
+  if(id==='sarah'&&z>.17&&y<1.62)pos.setY(i,lerp(y,1.50+.025*(x/.24)**2,fringe*.6));
+  if(id==='elisa')pos.setY(i,y+.135*fringe*clamp(1-Math.abs(x+.04)*3,0,1)-.085*(1-fringe)*clamp((1.57-y)/.13,0,1));
  }
- geom.computeBoundingSphere();mesh.geometry=geom;
+ geo.computeVertexNormals();geo.computeBoundingSphere();hair.geometry=geo;
+ const nose=model.getObjectByName('Nose'),noseGeo=nose.geometry.clone(),np=noseGeo.attributes.position;
+ for(let i=0;i<np.count;i++)np.setX(i,np.getX(i)*.68);
+ noseGeo.computeVertexNormals();nose.geometry=noseGeo;
+ for(const part of [head,nose]){
+  part.material.roughness=.95;
+  part.material.onBeforeCompile=shader=>{
+   shader.uniforms.featureMap={value:map};
+   shader.uniforms.lowerFaceStretch={value:id==='sarah'?-.04:.16};
+   shader.vertexShader='varying vec3 faceRest;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nfaceRest=position;');
+   shader.fragmentShader='varying vec3 faceRest; uniform sampler2D featureMap; uniform float lowerFaceStretch;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+    #include <map_fragment>
+    vec2 uvFace=vec2((faceRest.x-.007)/.56+.5,(faceRest.y-1.10)/.68);
+    uvFace.y+=lowerFaceStretch*max(.405-uvFace.y,0.);
+    vec4 detail=texture2D(featureMap,uvFace);
+    diffuseColor.rgb=mix(diffuseColor.rgb,detail.rgb*.85,detail.a*smoothstep(.02,.11,faceRest.z));
+   `);
+  };
+ }
 }
 function buildTennisPlayer(o,tpl){
  const g=new THREE.Group(),model=THREE.SkeletonUtils.clone(tpl.scene);
@@ -529,14 +546,7 @@ function buildTennisPlayer(o,tpl){
   if(colour!==undefined){n.material=n.material.clone();n.material.color.setHex(colour)}
  });
  if(settings.theme==='monkey') addMonkeyAppearance(model,o);
- else{
-  model.traverse(n=>{
-   if(!n.isMesh)return;
-   shapeMiiFace(n,miiFaces[o.name]);
-   if(n.name==='Mouth'&&o.name==='Tess'){n.material=n.material.clone();n.material.color.setHex(0x9a493f)}
-  });
-  if(o.name==='Pip')addMiiGlasses(model);
- }
+ else dressMiiHead(model,playerFaces[o.name]);
  const grip=model.getObjectByName('Racket_grip');
  const handIndex=grip.geometry.attributes.skinIndex.getX(0);
  const handBone=grip.skeleton.bones[handIndex];
@@ -1249,7 +1259,11 @@ function loadTennis(){
  const loader=new THREE.GLTFLoader();
  return Promise.all([
   loader.loadAsync('models/mii/Tennis_Animations.glb?v=2811d7c632d5'),
-  loader.loadAsync('models/mii/Hop_Groundstrokes.glb?v=contact-60fps')
+  loader.loadAsync('models/mii/Hop_Groundstrokes.glb?v=contact-60fps'),
+  Promise.all(Object.keys(faceLooks).map(async id=>{
+   try{faceMaps[id]=await new THREE.TextureLoader().loadAsync('models/mii/'+id+'-features.png')}
+   catch(error){console.warn('Mii face texture unavailable',id,error)}
+  }))
  ]).then(([gltf,groundstrokes])=>{
   gltf.animations.push(...groundstrokes.animations);
   if(!tennisClips.every(name=>gltf.animations.some(clip=>clip.name===name))){
