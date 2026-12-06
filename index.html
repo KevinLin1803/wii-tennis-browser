@@ -1716,8 +1716,8 @@ function strikeServe(power,aim,fast=false){
  const q=1-Math.min(1,Math.abs(ball.pos.y-S.apex)/.9),d=S.side==='deuce'?1:-1;
  const box={x0:d>0?-SW:0,x1:d>0?0:SW,z0:-SL,z1:0};
  const sd=.25+(1-q)*1.6;
- const tx=(box.x0+box.x1)/2+aim*(box.x1-box.x0)*.4+gauss()*sd,tz=fast?-5.85+gauss()*.13:-4.4-(power-1)*.9+gauss()*sd*.8;
- const flight=fast?.37:clamp(.95-.065*(power-1),.85,.95);
+ const tx=(box.x0+box.x1)/2+aim*(box.x1-box.x0)*.4+gauss()*sd,tz=fast?-6.13+gauss()*.09:-4.4-(power-1)*.9+gauss()*sd*.8;
+ const flight=fast?.35:clamp(.95-.065*(power-1),.85,.95);
  shoot(you,{x:tx,z:tz},flight,{serve:true,fast,box,stroke:'serve',power,noClear:q<.25&&Math.random()<.5});
  feedback(fast?'Fast serve!':q>.8?'Great serve!':q<.4?'Mistimed':'');setHint('');
 }
@@ -1887,20 +1887,19 @@ function startDivePuff(foot,direction){
 }
 // Record both ends with the ball so a replay can reconstruct the streak.
 const streakTail=new THREE.Object3D(),streakTip=new THREE.Object3D();
-const streak=new THREE.Mesh(new THREE.ConeGeometry(1,1,12),new THREE.ShaderMaterial({
- transparent:true,depthWrite:false,
- vertexShader:'varying float along;void main(){along=clamp(position.y+.5,0.,1.);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
- fragmentShader:'varying float along;void main(){gl_FragColor=vec4(mix(vec3(1.,.94,.68),vec3(1.,1.,1.),along),.8*(1.-along));}'
-}));
-scene.add(streak);
-const streakAxis=new THREE.Vector3(),streakUp=new THREE.Vector3(0,1,0);
+// The opening serve shows overlapping, ball-sized exposures behind the felt.
+const serveGhosts=[.36,.24,.13,.06].map(opacity=>{
+ const material=new THREE.SpriteMaterial({map:puffMaterial.map,color:0xfff4aa,opacity,transparent:true,depthWrite:false});
+ const sprite=new THREE.Sprite(material);scene.add(sprite);return sprite;
+});
 function drawServeStreak(){
- const length=streakAxis.subVectors(streakTail.position,streakTip.position).length();
- streak.visible=length>.01;
- if(!streak.visible)return;
- streak.position.copy(streakTip.position).lerp(streakTail.position,.5);
- streak.quaternion.setFromUnitVectors(streakUp,streakAxis.normalize());
- streak.scale.set(.078,length,.078);
+ const active=streakTip.position.distanceToSquared(streakTail.position)>.0001;
+ serveGhosts.forEach((sprite,i)=>{
+  sprite.visible=active;
+  if(!active)return;
+  sprite.position.copy(streakTip.position).lerp(streakTail.position,(i+1)/serveGhosts.length);
+  sprite.scale.setScalar(.31-i*.012);
+ });
 }
 function drawDivePuff(){
  const u=clamp(puffState.position.x/.26,0,1);
@@ -1942,7 +1941,7 @@ function animate(dt,t){
   else{m.off.rotation.z=lerp(m.off.rotation.z,twoHand?-h*.5:h*.25,.2);m.off.rotation.x=lerp(m.off.rotation.x,twoHand?-1.37:-.2,.2)} // two-handed: other hand reaches the racket throat
  }
  streakTip.position.copy(ball.pos);streakTail.position.copy(ball.pos);
- if(ball.fastServe&&ball.live&&ball.bounces===0&&historyCount>0)streakTail.position.copy(ballAt(.065));
+ if(ball.fastServe&&ball.live&&ball.bounces===0&&historyCount>0)streakTail.position.copy(ballAt(.025));
  drawServeStreak();
  ballM.position.copy(ball.pos);ballSh.position.set(ball.pos.x,.012,ball.pos.z);const sc=clamp(1.2-ball.pos.y*.15,.5,1.2);ballSh.scale.set(sc,sc,1);
  const follow=1-Math.exp(-3.1*dt);

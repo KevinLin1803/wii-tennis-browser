@@ -278,3 +278,7 @@ The final 60 fps keyboard match reached game won at 5–3 after deuce, with eigh
 - Fast serves, C 00:17.69–00:18.79. The game grades the swing input within 50 ms of the apex. Four apex serves averaged 29.27 m/s horizontally, compared with 19.06 m/s for four early serves at the same input power. [Contact-aligned comparison](evidence/overnight/volley-faces-dives-serves/serves/comparison.mp4).
 
 Stopped after verifying the requested changes together. Weekly usage went from 32% to 34%. The first fast-serve preflight used reserve 0 before the preceding pass's one-point cost was carried over. The corrected reserve-1 check passed before recording. All changes are local. Keyboard replay cannot establish physical webcam latency. Source footage does not establish the exact apex tolerance, a matching wide backhand was inferred by mirroring the forehand, and individual face choices are adaptations.
+
+## Pass 15 – Opening fast serve in the new Short
+Reference _TjoY5VyTKk 00:00.55–00:01.05. The opening strike shows pale yellow overlapping afterimages. Replaced the long cone with four fading ball-sized exposures along the recorded path. The first apex serve landed four game frames sooner (21 vs 25 at 60 fps), at a measured 52.88 vs 44.43 m/s. The seeded 4–2 game reached the win screen without captured errors. Accept the shorter translucent trail and quicker first bounce. The compressed footage does not support pixel identity.
+[Frames](evidence/overnight/15-short-serve/sheet.jpg) · [Full game](evidence/overnight/15-short-serve/full-game.mp4).
