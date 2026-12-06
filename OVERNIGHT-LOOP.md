@@ -133,3 +133,11 @@ Accept. New installs now start in the existing Mii mode. The before/after sheet 
 
 Evidence in [comparison](evidence/overnight/01-character/sheet.jpg), [playthrough](evidence/overnight/01-character/full-game.mp4), and [key moments](evidence/overnight/01-character/playthrough.jpg).
 Usage 26.0% → 27.0% (cost 1.0%). Pre-recording gate 27.0% with 5% reserved.
+
+## Pass 02 – Rally HUD visibility
+
+Usage start 27.0% with 1.0% reserved. Compared A 00:43.02 (pre-serve identifiers), A 00:51.61–00:53.30 and 02:14.10–02:15.55 (rally), and B approximately 00:21–00:22. The current score card covers a corner of the court throughout the point. In the reference, score and player identification are shown around the start of play and the main rally view is clear.
+
+Accept. The scoreboard clears during live rallies and replays and returns between points. The upper-left corner now shows the stands and court edge as in A. Full 4–0 game, four replays, visible point and end screens, zero captured console errors. Same seed and shot sequence as pass 01. Deuce/advantage branches and 144 ball flights passed separately.
+[Comparison](evidence/overnight/02-rally-hud/sheet.jpg) · [Full game](evidence/overnight/02-rally-hud/full-game.mp4) · [Key moments](evidence/overnight/02-rally-hud/playthrough.jpg).
+Usage 27.0% → 28.0% (cost 1.0%). Pre-recording gate 28.0%.

@@ -83,6 +83,9 @@ input[type=range]{accent-color:#386546}
 #res,#gest{color:#366744}
 #side{-webkit-text-stroke-color:#234d39}
 kbd{background:#e1e9d6}
+body.live-rally .score,body:has(#replay.on) .score{opacity:0;pointer-events:none}
+.score{transition:opacity .16s ease-out}
+@media (prefers-reduced-motion:reduce){.score{transition:none}}
 </style>
 </head>
 <body>
@@ -1688,6 +1691,7 @@ function step(dt){
 function startSwing(p,type){p.mesh.racketCarry=null;p.swing={type,t:0}}
 const ease=k=>k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;
 function animate(dt,t){
+ document.body.classList.toggle('live-rally',S.state==='rally'&&!S.paused);
  for(const p of players){const m=p.mesh,h=p.hand;
   m.g.position.set(p.pos.x,0,p.pos.z);
   if(m.mixer){animateTennis(p,dt);continue}
