@@ -6,7 +6,7 @@ after each turn. The weekly window is the one with window_minutes == 10080 (7 da
 
 Usage:
   python3 scripts/codex-weekly-usage.py                 # print the weekly % used
-  python3 scripts/codex-weekly-usage.py --limit 50 --reserve 4
+  python3 scripts/codex-weekly-usage.py --limit 70 --reserve 4
 
 Exit codes:
   0  OK to start another pass (used + reserve < limit)
@@ -66,7 +66,7 @@ def _find_rate_limits(node):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--limit", type=float, default=50.0, help="weekly %% that must never be crossed")
+    ap.add_argument("--limit", type=float, default=70.0, help="weekly %% used that must never be crossed (70 = stop at 30%% left)")
     ap.add_argument("--reserve", type=float, default=5.0,
                     help="expected cost of one more pass in weekly %% (use the last pass's measured cost)")
     args = ap.parse_args()

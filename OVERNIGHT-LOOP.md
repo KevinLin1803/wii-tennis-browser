@@ -4,6 +4,13 @@ Adapted from OpenWii's `games/mario-kart/OVERNIGHT-LOOP.md` (pattssun/OpenWii): 
 honestly judged passes, each one compared against real footage. Keep the **monkey** characters; match
 Wii Sports Tennis in motion, camera, scene and feel, not in character appearance.
 
+## Goal: one full game playthrough
+
+The finish line is **one complete game played start to finish** (serve, rallies, every point, deuce /
+advantage if it happens, instant replays, game won) that looks and feels like Wii Sports Tennis in the
+videos below. Every pass should make that full game closer to the reference; polishing one stroke in
+isolation only counts if it shows up in the full game.
+
 ## Source of truth: the YouTube videos
 
 These three videos define "done". Every change must close a gap you can point to in one of them.
@@ -24,12 +31,12 @@ Rules:
 - If the videos disagree with this document or with CONTEXT.md, the videos win. Note the conflict.
 - If something can't be judged from these videos, it is out of scope. Do not invent it.
 
-## Budget: stop before 50% of the weekly limit
+## Budget: stop before 70% of the weekly limit (30% left)
 
-Run this before every pass and before every full-rally recording:
+Run this before every pass and before every full-game recording:
 
 ```sh
-python3 scripts/codex-weekly-usage.py --limit 50 --reserve <last pass cost>
+python3 scripts/codex-weekly-usage.py --limit 70 --reserve <last pass cost>
 ```
 
 - It reads your weekly usage from Codex's own session logs. Exit `0` = continue, `2` or `3` = **stop now**.
@@ -42,7 +49,8 @@ python3 scripts/codex-weekly-usage.py --limit 50 --reserve <last pass cost>
 Token-saving rules (the budget is shared with the person's daytime work):
 - Look at **small images**: contact sheets of 6-8 frames at about 736x414, not full-size frames or videos.
 - Never read `index.html` whole. Search it and read only the functions you change.
-- One full-rally recording per pass, at the end. Use short targeted captures while iterating.
+- One full-game recording per pass, at the end (low resolution, review it as a contact sheet of key
+  moments). Use short targeted captures while iterating.
 - Don't re-read this whole file each pass: read the procedure, the budget section and the last pass only.
 - Batch the whole regression check (`node`/browser checks) after a group of changes, not after each edit.
 
@@ -73,8 +81,10 @@ unless a visual change breaks them.
 5. **Change.** Edit only what that gap needs. Keep the fallbacks working (models that fail to load,
    file:// mode).
 6. **Record again.** Same seed, same camera: `after.*`. Make a before/after/reference contact sheet.
-7. **Check nothing broke.** Load the game with no console errors, play a keyboard rally to a point,
-   and check serve, rally, scoring and replay still work.
+7. **Full game playthrough.** Play one complete game with the keyboard bot (seeded, so it is
+   repeatable) to "game won", recording it. Check no console errors, and that serve, rallies, scoring,
+   deuce/advantage, replays and the game-end screen all work. Review it as a contact sheet of key
+   moments against ref A: first serve, a long rally, a volley, a point won, a replay, game end.
 8. **Verdict.** Write `Accept` or `Reject` honestly. Reject if the change isn't visibly closer to the
    reference, if anything broke, or if the frame rate drops noticeably. A rejected pass is reverted
    (`git checkout -- .`), and its notes stay.
@@ -92,8 +102,10 @@ Stop when any of these is true, then write the stop summary:
 - Two passes in a row are rejected for the same gap (needs a human decision).
 - The remaining differences need new models or assets you don't have.
 - 12 passes are done.
+- **Goal reached:** a full-game recording that you can't tell apart from ref A at any of the key
+  moments, apart from the monkey characters.
 
-**Stop summary:** what changed (accepted passes with before/after sheets), what was rejected and why,
+**Stop summary:** a link to the latest full-game recording, what changed (accepted passes with before/after sheets), what was rejected and why,
 the top 3 remaining gaps with reference timestamps, and the final usage reading.
 
 ## Pass log
