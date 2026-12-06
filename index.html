@@ -20,14 +20,14 @@ html,body{margin:0;height:100%;overflow:hidden;background:#b9dfe1;font-family:Fr
 #menuBtn{position:fixed;top:16px;right:16px;background:var(--panel);border:0;border-radius:12px;padding:10px 16px;font:600 16px Fredoka,sans-serif;color:var(--ink);cursor:pointer;box-shadow:0 6px 20px rgba(0,0,0,.18)}
 #msg{position:fixed;left:50%;top:30%;transform:translate(-50%,-50%) scale(.5);font-size:clamp(44px,8vw,96px);font-weight:700;color:#fff;-webkit-text-stroke:4px var(--ink);paint-order:stroke;opacity:0;transition:transform .28s cubic-bezier(.3,1.7,.5,1),opacity .18s;pointer-events:none;white-space:nowrap}
 #msg.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
-#fb{position:fixed;left:50%;top:44%;transform:translate(-50%,-50%);font-size:30px;font-weight:700;color:var(--ball);-webkit-text-stroke:2px var(--ink);paint-order:stroke;opacity:0;transition:opacity .15s;pointer-events:none}
+#fb{position:fixed;left:12px;bottom:10px;font-size:16px;font-weight:700;color:var(--ball);-webkit-text-stroke:2px var(--ink);paint-order:stroke;opacity:0;transition:opacity .15s;pointer-events:none}
 #fb.on{opacity:1}
 #hint{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--panel);border-radius:999px;padding:8px 20px;font-size:18px;font-weight:600;box-shadow:0 6px 20px rgba(0,0,0,.15);white-space:nowrap}
 #hint:empty{display:none}
 #oov{position:fixed;left:50%;top:16px;transform:translateX(-50%);background:var(--coral);color:var(--ink);border-radius:999px;padding:8px 20px;font-size:18px;font-weight:700;box-shadow:0 6px 20px rgba(0,0,0,.18);white-space:nowrap;pointer-events:none;z-index:5}
 #oov:empty{display:none}
 .campanel.warn{outline:4px solid var(--coral);outline-offset:-2px}
-#side{position:fixed;top:50%;font-size:34px;font-weight:700;color:#fff;-webkit-text-stroke:3px var(--blue);paint-order:stroke;opacity:0;transition:opacity .15s;pointer-events:none}
+#side{position:fixed;top:64px;font-size:16px;font-weight:700;color:#fff;-webkit-text-stroke:3px var(--blue);paint-order:stroke;opacity:0;transition:opacity .15s;pointer-events:none}
 #side.on{opacity:.95}
 #replay{position:fixed;top:16px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:999px;padding:6px 18px 6px 34px;font-size:20px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;box-shadow:0 6px 20px rgba(0,0,0,.18);opacity:0;transition:opacity .2s;pointer-events:none}
 #replay::before{content:'';position:absolute;left:14px;top:50%;width:10px;height:10px;margin-top:-5px;border-radius:50%;background:var(--coral);animation:rpBlink 1s steps(2) infinite}
@@ -109,7 +109,7 @@ body.live-rally:not(:has(#replay.on)) .score{opacity:0;pointer-events:none}
 </div>
 <button id="menuBtn">Menu</button>
 <div id="msg"></div>
-<div id="fb"></div>
+<div id="fb" role="status"></div>
 <div id="side"></div>
 <div id="replay">Replay</div>
 <div id="hint"></div>

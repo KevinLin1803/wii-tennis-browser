@@ -181,3 +181,11 @@ Usage start 29.0% (reserve 0%). Compared A 00:52.71 and 00:59.56, including the 
 Accept. The two replay views show distinct hands and subdued shirt colours across the front row. The full game reached 4–0 with four replays in 83.93 seconds. The 95th-percentile render submission was 0.90 ms. Scoring and 144 landing fixtures passed.
 [Comparison](evidence/overnight/07-spectators/sheet.jpg) · [Full game](evidence/overnight/07-spectators/full-game.mp4) · [Key moments](evidence/overnight/07-spectators/playthrough.jpg).
 Usage 29.0% → 30.0% (cost 1.0%). Pre-recording gate 30.0%.
+
+## Pass 08 – Clear the view through contact
+
+Usage start 30.0%, reserve 1.0%. Compared A 00:44.48 and 00:52.71 and B 00:21–00:22. The reference keeps the court clear across serve contact and through returns. In our match a large central coaching message overlays the ball just after launch. Keep input feedback accessible while moving it out of the ball path.
+
+Accept. The complete racket and outgoing ball are visible in both after frames. Timing feedback still appears at the lower left and is announced as a status. The recorded match ended 4–0 without errors.
+[Comparison](evidence/overnight/08-hit-feedback/sheet.jpg) · [Key moments](evidence/overnight/08-hit-feedback/playthrough.jpg) · [Full game](evidence/overnight/08-hit-feedback/full-game.mp4).
+Usage 30.0% → 30.0% (cost 0.0%). Pre-recording gate 30.0%.
