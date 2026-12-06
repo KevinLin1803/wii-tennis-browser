@@ -1467,7 +1467,7 @@ function shoot(p,tg,t,o={}){
  ball.spinRate=clamp(Math.hypot(v.x,v.z)*.75,6,27);
  const incoming=ball.vel.clone().normalize();
  ball.vel.copy(v);ball.live=true;ball.held=false;ball.lastTeam=p.team;ball.bounces=0;ball.serve=!!o.serve;ball.box=o.box||null;
- S.state='rally';startSwing(p,o.stroke||'forehand');p.swing.wide=o.stroke==='forehand'&&S.plan?.hitter===p&&S.plan.mode==='ground'&&(S.plan.wide||(f.x-p.pos.x)*rside(p)>regularForehandReach);p.swing.regular=o.stroke==='forehand'&&S.plan?.hitter===p&&S.plan.mode==='ground'&&!p.swing.wide;p.swing.regularBackhand=o.stroke==='backhand'&&S.plan?.hitter===p&&S.plan.mode==='ground';p.swing.volley=volley;p.swing.impact=f.clone();p.swing.serviceMotion=!!o.serve;sfx.hit(o.power||1.4);
+ S.lastHitAt=S.time;S.state='rally';startSwing(p,o.stroke||'forehand');p.swing.wide=o.stroke==='forehand'&&S.plan?.hitter===p&&S.plan.mode==='ground'&&(S.plan.wide||(f.x-p.pos.x)*rside(p)>regularForehandReach);p.swing.regular=o.stroke==='forehand'&&S.plan?.hitter===p&&S.plan.mode==='ground'&&!p.swing.wide;p.swing.regularBackhand=o.stroke==='backhand'&&S.plan?.hitter===p&&S.plan.mode==='ground';p.swing.volley=volley;p.swing.impact=f.clone();p.swing.serviceMotion=!!o.serve;sfx.hit(o.power||1.4);
  if(p.swing.wide)p.swing.incoming=incoming;
  for(const q of players)if(q.team===p.team&&q!==p)q.target=homeOf(q,tg.x);
  if(p.role==='back')p.target=o.serve?{x:p.pos.x,z:p.pos.z-.085}:homeOf(p,tg.x);
@@ -1604,7 +1604,7 @@ function fault(){ball.live=false;S.faults++;S.plan=null;
  if(S.faults>=2){pointWon(1,'Double fault');return}
  S.state='between';bigMsg('Fault');speak('Fault');later(1.7,setupServe)}
 function pointWon(t,reason){
- ball.live=false;S.state='between';S.plan=null;S.pts[t]++;S.faults=0;
+ ball.live=false;S.pointAt=S.time;S.state='between';S.plan=null;S.pts[t]++;S.faults=0;
  bigMsg(reason);sfx.crowd(t===0?1:.5);cheerAmt=t===0?1:.45;updateScore();
  const call=callText();$('call').textContent=call;
  later(1.1,()=>speak(call));
@@ -1740,7 +1740,7 @@ function animate(dt,t){
    ball and the four player models (bones included) into a fixed ring buffer:
    30 samples/s, last 5 s (~1 MB worst case). After the point, play it back at half
    speed from a side camera, then restore the live scene. Wiped at each serve. */
-const Replay={HZ:30,SEC:5,SLOW:.5,on:false,buf:[],n:0,head:0,acc:0,nodes:[],keys:[],t:0,len:0,next:null,live:null,cam:new THREE.Vector3(),look:new THREE.Vector3(),
+const Replay={HZ:30,SEC:5,SLOW:.65,on:false,buf:[],n:0,head:0,acc:0,nodes:[],keys:[],t:0,len:0,next:null,live:null,cam:new THREE.Vector3(),look:new THREE.Vector3(),
  qa:new THREE.Quaternion(),qb:new THREE.Quaternion(),
  sync(){const ks=players.map(p=>p.mesh&&p.mesh.g);if(this.nodes.length&&ks.every((k,i)=>k===this.keys[i]))return;
   this.keys=ks;this.nodes=[ballM,ballSh];players.forEach(p=>p.mesh.g.traverse(o=>this.nodes.push(o)));
@@ -1758,16 +1758,26 @@ const Replay={HZ:30,SEC:5,SLOW:.5,on:false,buf:[],n:0,head:0,acc:0,nodes:[],keys
   const sc=clamp(1.2-ballM.position.y*.15,.5,1.2);ballSh.scale.set(sc,sc,1)},
  play(next){this.sync();
   if(this.n<this.HZ){later(1.8,next);return} // under 1 s recorded (e.g. models just loaded): no replay
-  this.on=true;this.next=next;this.t=0;this.len=(this.n-1)/this.HZ;this.snap(this.live);
+  // Keep the final stroke and its landing, excluding the score announcement delay.
+  const end=clamp(this.n-1-Math.round((S.time-S.pointAt-.12)*this.HZ),1,this.n-1);
+  const lead=clamp(S.pointAt-S.lastHitAt+.22,1.05,2.05);
+  this.startFrame=Math.max(0,end-Math.round(lead*this.HZ));
+  this.on=true;this.next=next;this.t=0;this.len=(end-this.startFrame)/this.HZ;this.snap(this.live);
   this.camSave={p:camera.position.clone(),q:camera.quaternion.clone()};
-  this.apply(0);const b=ballM.position;this.cam.set(14,5,b.z*.5);this.look.set(b.x*.4,1,b.z*.7);
+  this.apply(this.startFrame);
+  const landing=this.at(end),endSide=landing[2]>=0?1:-1;
+  this.cam.set(11.8*endSide,3.4,endSide*(Math.min(12,Math.abs(landing[2]))+7.2));
+  this.look.set(landing[0]*.4,.85,landing[2]*.65);
   msgTimer=0;$('msg').classList.remove('on');$('fb').classList.remove('on');$('side').classList.remove('on');
   $('replay').classList.add('on');setHint(settings.mode==='cam'?'Raise your racket hand to skip':'Press Space or click to skip')},
  update(dt){if(players.some((p,i)=>p.mesh.g!==this.keys[i])){this.finish();return} // a model finished loading mid-replay: stop, show the live scene
   this.t+=dt*this.SLOW;if(this.t>=this.len){this.finish();return}
-  this.apply(this.t*this.HZ);const b=ballM.position;
-  this.cam.lerp(new THREE.Vector3(14,5,b.z*.5),.06);this.look.lerp(new THREE.Vector3(b.x*.4,1,b.z*.7),.12);
-  camera.position.copy(this.cam);camera.lookAt(this.look)},
+  this.apply(this.startFrame+this.t*this.HZ);
+  if(this.t>.25){
+   const b=ballM.position;
+   this.look.lerp(new THREE.Vector3(b.x*.60,.85,b.z*.72),1-Math.exp(-5*dt));
+   camera.position.copy(this.cam);camera.lookAt(this.look);
+  }},
  finish(run=true){if(!this.on)return;this.on=false;this.put(this.live);
   if(performance.now()-raiseLast<250)raiseHold=true; // hand already up as the replay ends: don't let it toss the next serve
   camera.position.copy(this.camSave.p);camera.quaternion.copy(this.camSave.q);

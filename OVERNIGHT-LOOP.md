@@ -157,3 +157,11 @@ Usage start 28.0% with the measured 0% reserve. Compared A 02:14.65–02:16.58 w
 Accept. Camera height and lens now use the reference fit, with pitch increasing as the camera backs away from a deep return. Across the saved Wii track, average projected error at seven court landmarks fell from 43.5 to 14.1 pixels at 736×414. The seed still finishes 4–0. The ordinary rally, wide sidelines and end screen remain framed. No console errors or trajectory/scoring regressions.
 [Comparison](evidence/overnight/04-camera/sheet.jpg) · [Full game](evidence/overnight/04-camera/full-game.mp4) · [Key moments](evidence/overnight/04-camera/playthrough.jpg).
 Usage 28.0% → 28.0% (cost 0.0%). Pre-recording gate 28.0%.
+
+## Pass 05 – Point-ending replay
+
+Usage start 28.0% (reserve 0%). Trace A 00:57.80–01:01.07: point/score from behind the receiver, brief replay identification, then a low oblique sideline view at 00:59.56 before the next serve. The baseline plays the last five simulated seconds at half speed, including the dead ball interval, four times per game. In the baseline's sideline shot the net is virtually edge-on and the players occupy the margins. Test a point-ending excerpt with an angled sideline camera.
+
+Accept. Replay now selects the last strike and landing from the same pose buffer. It starts behind the receiver, then cuts to a three-quarter sideline view. Four replays ran 1.67–1.87 seconds instead of roughly 9.93 seconds each. The full win sequence now takes 83.93 seconds, with the same 4–0 result and no captured console errors. Targeted p95 submission was 1.7 ms before and 1.6 ms after. The procedural fallback reached a rally with the loader intentionally disabled, logging its three expected asset-load failures.
+[Comparison](evidence/overnight/05-replay/sheet.jpg) · [Full game](evidence/overnight/05-replay/full-game.mp4) · [Key moments](evidence/overnight/05-replay/playthrough.jpg).
+Usage 28.0% → 29.0% (cost 1.0%). Pre-recording gate 29.0%.
