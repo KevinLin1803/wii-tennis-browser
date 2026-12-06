@@ -141,3 +141,11 @@ Usage start 27.0% with 1.0% reserved. Compared A 00:43.02 (pre-serve identifiers
 Accept. The scoreboard clears during live rallies and replays and returns between points. The upper-left corner now shows the stands and court edge as in A. Full 4–0 game, four replays, visible point and end screens, zero captured console errors. Same seed and shot sequence as pass 01. Deuce/advantage branches and 144 ball flights passed separately.
 [Comparison](evidence/overnight/02-rally-hud/sheet.jpg) · [Full game](evidence/overnight/02-rally-hud/full-game.mp4) · [Key moments](evidence/overnight/02-rally-hud/playthrough.jpg).
 Usage 27.0% → 28.0% (cost 1.0%). Pre-recording gate 28.0%.
+
+## Pass 03 – Court shadows under the players
+
+Usage start 28.0% with 1.0% reserved. Compared A 02:14.10–02:15.55 and 02:35.75. In the footage, the player casts a distinct shadow to screen-left from the shoes, including when the body leaves the ground. The before capture has a ball marker but no comparable player silhouette on the imported turf. Compare the same shot at the feet and at the net.
+
+Accept. The shadow-receiving surface above the imported grass and corrected sun direction give the running and airborne players a moving silhouette to the left, visible in the rally and replay panels. The baked turf colours are preserved. Targeted p95 submission time measured 1.1 ms both before and after. Full keyboard game finished 4–0 with four replays and zero captured console errors. Deuce, advantage, two-point win and 144 trajectory checks passed.
+[Comparison](evidence/overnight/03-shadows/sheet.jpg) · [Full game](evidence/overnight/03-shadows/full-game.mp4) · [Key moments](evidence/overnight/03-shadows/playthrough.jpg).
+Usage 28.0% → 28.0% (cost 0.0%). Pre-recording gate 28.0%.

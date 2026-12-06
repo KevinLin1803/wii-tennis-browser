@@ -176,7 +176,7 @@ const skyC=document.createElement('canvas');skyC.width=4;skyC.height=256;
 scene.background=new THREE.CanvasTexture(skyC);
 scene.fog=new THREE.Fog(0xd6eeff,55,140);
 scene.add(new THREE.HemisphereLight(0xffffff,0x5d7d55,0.7));
-const sun=new THREE.DirectionalLight(0xffffff,0.72);sun.position.set(-9,22,12);sun.castShadow=true;
+const sun=new THREE.DirectionalLight(0xffffff,0.72);sun.position.set(10,22,9);sun.castShadow=true;
 sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-18,right:18,top:18,bottom:-18,near:1,far:70});
 scene.add(sun);
 
@@ -1247,6 +1247,11 @@ async function installVenue(){
    n.material.polygonOffset=true;n.material.polygonOffsetFactor=-1;
   }});
   asset.scale.setScalar(10);asset.rotation.y=Math.PI/2;scene.add(asset);
+  // Keep baked grass colours and receive the moving players' shadows on top.
+  const shadowCourt=new THREE.Mesh(new THREE.PlaneGeometry(20,37),
+   new THREE.ShadowMaterial({opacity:.34,depthWrite:false}));
+  shadowCourt.rotation.x=-Math.PI/2;shadowCourt.position.y=.018;
+  shadowCourt.receiveShadow=true;shadowCourt.renderOrder=1;scene.add(shadowCourt);
  }
  // Overlapping banks of broad leaves peek above the painted baseline walls.
  const leafCanvas=document.createElement('canvas');leafCanvas.width=leafCanvas.height=128;
