@@ -1028,34 +1028,31 @@ function animateTennis(p,dt){
   }
   // The rightward drive peaks on contact and is held through the skid.
   rotateInWorld(trunk,new THREE.Vector3(0,1,0),p.hand*weight*lerp(-.30,.46,sweep));
-  pointSegment(trunk,head,new THREE.Vector3(.98*r,.34,-.17*s),lunge);
+  pointSegment(trunk,head,new THREE.Vector3(.98*r,backhand?.34:.12,backhand?-.17*s:-.48*s),lunge);
   rotateInWorld(head,new THREE.Vector3(0,0,1),r*.60*lunge);
   rotateInWorld(head,new THREE.Vector3(0,1,0),-p.hand*.28*sweep*weight);
   const right=m.serveLegs[0].bone,left=m.serveLegs[2].bone;
   const shinR=m.serveLegs[1].bone,shinL=m.serveLegs[3].bone;
   const shoeR=m.model.getObjectByName('shoeR'),shoeL=m.model.getObjectByName('shoeL');
-  pointSegment(backhand?left:right,backhand?shinL:shinR,new THREE.Vector3(.71*r,-.65,.22*s),lunge);
-  pointSegment(backhand?shinL:shinR,backhand?shoeL:shoeR,new THREE.Vector3(.67*r,-.69,.26*s),lunge);
+  pointSegment(backhand?left:right,backhand?shinL:shinR,new THREE.Vector3(.71*r,backhand?-.65:-.16,.22*s),lunge);
+  pointSegment(backhand?shinL:shinR,backhand?shoeL:shoeR,new THREE.Vector3(.67*r,backhand?-.69:-.20,.26*s),lunge);
   const trail=lunge*ease(clamp((t+.105)/.14,0,1));
   pointSegment(backhand?right:left,backhand?shinR:shinL,new THREE.Vector3(-.93*r,-.26,-.30*s),trail);
   pointSegment(backhand?shinR:shinL,backhand?shoeR:shoeL,new THREE.Vector3(-.89*r,-.30,-.24*s),trail);
   const atSole=Math.min(shoeR.getWorldPosition(new THREE.Vector3()).y,shoeL.getWorldPosition(new THREE.Vector3()).y);
   const flight=clamp((t+.15)/.34,0,1);
-  m.g.position.y+=.28*4*flight*(1-flight);
+  m.g.position.y+=(backhand?.28:.12)*4*flight*(1-flight);
   m.g.position.y+=(.064-atSole)*lunge;
   m.g.updateMatrixWorld(true);
   const hand=m.handBone,parent=hand.parent,strings=m.model.userData.strings;
-  if(sw?.wide&&!sw.puffed&&t>=.19){
-   sw.puffed=true;startDivePuff((backhand?shoeL:shoeR).getWorldPosition(new THREE.Vector3()),r);
-  }
   const wrist=hand.getWorldPosition(new THREE.Vector3()),tip=strings.getWorldPosition(new THREE.Vector3());
   const length=tip.distanceTo(wrist);
-  const reach=new THREE.Vector3(.68*r,.91,-.31*s).normalize();
+  const reach=new THREE.Vector3((backhand?.68:.09)*r,backhand?.91:1,-.31*s).normalize();
   const impact=widePrep?new THREE.Vector3(plan.pt.x,plan.pt.y,plan.pt.z):sw.impact;
   // Carry the torso and shoes into the reach before fitting the hand to the ball.
   const launch=ease(clamp((t+.20)/.18,0,1))*(1-ease(clamp((t-.18)/.38,0,1)));
   m.g.position.x+=r*Math.max(0,(impact.x-p.pos.x)*r-1.05)*launch;
-  m.g.position.z+=(impact.z+s*.64-p.pos.z)*launch;
+  m.g.position.z+=(impact.z+s*(backhand?.64:.85)-p.pos.z)*launch;
   m.g.updateMatrixWorld(true);
   const strike=impact.clone().addScaledVector(reach,-length);
   const upright=new THREE.Vector3(.06*r,.98,.14*s);
@@ -1204,6 +1201,10 @@ function animateTennis(p,dt){
  }
  if(widePrep||sw?.wide)keepGripInReach(m);
  applyCourtFootwork(p,gait,gaitWeight);
+ if(sw?.wide&&!sw.puffed&&sw.t>=.16){
+  const foot=m.model.getObjectByName(sw.type==='backhand'?'shoeL':'shoeR').getWorldPosition(new THREE.Vector3());
+  if(foot.y<=.15){sw.puffed=true;startDivePuff(foot,rside(p)*(sw.type==='backhand'?-1:1))}
+ }
  clearMonkeyGrip(m,sw,dt);
  if(sw?.volley){
   m.lastVolleyGrip=m.handBone.getWorldPosition(m.lastVolleyGrip||new THREE.Vector3());
@@ -1868,7 +1869,7 @@ const ease=k=>k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;
 // Replay stores the landing origin and effect age along with the player poses.
 const puffOrigin=new THREE.Object3D(),puffState=new THREE.Object3D();
 const puffCloud=new THREE.Group();scene.add(puffCloud);puffState.position.x=1;
-const puffMaterial=new THREE.MeshBasicMaterial({color:0xf3efdb,transparent:true,depthWrite:false});
+const puffMaterial=new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,depthWrite:false});
 for(let i=0;i<5;i++){
  const mote=new THREE.Mesh(new THREE.SphereGeometry(1,9,6),puffMaterial);
  puffCloud.add(mote);
@@ -1897,10 +1898,10 @@ function drawDivePuff(){
  const u=clamp(puffState.position.x/.32,0,1);
  puffCloud.visible=u<1;
  if(!puffCloud.visible)return;
- puffCloud.position.copy(puffOrigin.position);puffMaterial.opacity=.58*(1-u);
+ puffCloud.position.copy(puffOrigin.position);puffMaterial.opacity=.87*(1-u);
  puffCloud.children.forEach((m,i)=>{
   m.position.set(-puffState.position.y*(i*.075+u*.21),u*(.12+.035*(i%3)),.055*Math.sin(i*2.4));
-  m.scale.setScalar((.065+.012*(i%3))*(.55+Math.sin(Math.PI*u)));
+  m.scale.setScalar((.095+.018*(i%3))*(.55+Math.sin(Math.PI*u)));
  });
 }
 function animate(dt,t){
