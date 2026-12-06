@@ -311,3 +311,14 @@ Usage 39% → 39%. A 00:52.712 and 00:58.958 show one identifiable row of 3D spe
 ## Pass 22 – Spectator orientation in replay
 Usage 39% → 40%. Compared A 00:52.712 and 00:59.557. Each spectator was oriented to the same centre point, presenting almost a profile to the replay camera. Turned the front row towards the court across from its own seats and strengthened the eye and mouth marks. The 4–2 match and six replays finished cleanly. Accept the more readable front row. Head silhouettes still read as spherical caps in the near replay.
 [Comparison](evidence/overnight/22-front-row/sheet.jpg) · [Match](evidence/overnight/22-front-row/full-game.mp4).
+
+## Pass 23 – Readable gallery heads from both cameras
+Usage 40% → 40%. A 00:58.958–00:59.860. Rendered eight directions for six gallery heads using the revised game models, then sampled neighboring views as the camera moved. Accepted after independent replay review. Faces remain visible above the sill; the upper seat pattern and front row read separately. Monkey spectators retain their modeled heads. The local 60 fps recording reached 4–2 with six replays and zero captured errors; p95 frame submission 0.7 ms.
+[Venue comparison](evidence/overnight/23-gallery-heads/sheet.jpg) · [Game](evidence/overnight/23-gallery-heads/full-game.mp4).
+
+## Stop summary – fast serve, Mii faces and venue
+Nine locally accepted passes (15–23). Final weekly reading 40%, limit 70%. The [final full game](evidence/overnight/23-gallery-heads/full-game.mp4) runs 107.42 s, 6,445 frames at 60 fps. [Key moments](evidence/overnight/23-gallery-heads/playthrough.jpg). Independent regressions covered deuce and advantages and 144 flight fixtures. All four Monkey portrait renders matched their pre-pass pixels.
+
+The first Elisa render exposed the scalp and was rejected before acceptance; a second lower-face mapping scored worse for Sarah and was revised. At trail-detail scale the initial ghost material also proved too faint. Accepted changes are documented above with source times and before/after sheets.
+
+The remaining fidelity limits are the original facial profiles (A 00:22.247, 00:38.250 and 00:42.950; 98% unsupported by source resolution and cross-view variation), the trail's exact opacity at other angles (Short 00:00.55–00:01.05), and upper gallery shading and spectator body variety outside the close replay crop (A 00:59.557). The current references support comparison of these features but cannot establish exact identity across views. [Final faces](evidence/overnight/17-cheeks/final-faces.jpg) · [Fast serve next to the Short](evidence/overnight/23-gallery-heads/serve-comparison.mp4).

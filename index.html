@@ -1303,12 +1303,14 @@ async function importedAsset(name){
  return asset.scene;
 }
 const monkeyScenery=[],miiSigns=[];
+let miiCrowdHeads;
 function applyTheme(){
  const monkey=settings.theme==='monkey';
  document.querySelectorAll('.score-team img').forEach((img,i)=>{
   img.src='models/score-faces/'+(monkey?'monkey':'mii')+i+'.png';
  });
  monkeyScenery.forEach(n=>n.visible=monkey);
+ if(miiCrowdHeads)miiCrowdHeads.visible=!monkey;
  for(const panel of miiSigns){
   panel.mesh.geometry=monkey?panel.wallGeometry:panel.signGeometry;
   panel.mesh.material=monkey?panel.wallMaterial:panel.signMaterial;
@@ -1537,7 +1539,52 @@ async function installVenue(){
   heads.setColorAt(i,color.setHex(skinCols[complexion]));
   hair.setColorAt(i,color.setHex([0x37291e,0x191916,0x6a452d,0x967440][i%4]));
  });
- scene.add(fans,heads,hair,ears);monkeyScenery.push(ears);applyTheme();
+ scene.add(fans,heads,hair,ears);monkeyScenery.push(ears);
+ // At gallery distance each entire head covers only a few pixels. Sample two
+ // neighboring views of a lit character turntable as the replay camera moves.
+ try{
+  const atlas=await new THREE.TextureLoader().loadAsync('models/mii/gallery-heads.png');
+  const geo=new THREE.PlaneGeometry(.56,.57);
+  const styles=Float32Array.from(seats,(_,i)=>(i*5+Math.floor(i/7))%6);
+  geo.setAttribute('portraitRow',new THREE.InstancedBufferAttribute(styles,1));
+  const material=new THREE.ShaderMaterial({
+   uniforms:{portraits:{value:atlas}},
+   vertexShader:`
+    attribute float portraitRow;
+    varying vec2 cellUV;varying float viewIndex;varying float row;
+    void main(){
+     vec3 origin=instanceMatrix[3].xyz;
+     vec3 sight=cameraPosition-origin;
+     float yaw=atan(dot(sight,instanceMatrix[0].xyz),dot(sight,instanceMatrix[2].xyz));
+     viewIndex=mod(yaw*1.273239545,8.);
+     row=portraitRow;cellUV=uv;
+     vec4 eye=modelViewMatrix*vec4(origin,1.);
+     eye.xy+=position.xy;
+     gl_Position=projectionMatrix*eye;
+    }`,
+   fragmentShader:`
+    uniform sampler2D portraits;
+    varying vec2 cellUV;varying float viewIndex;varying float row;
+    vec4 sampleView(float col){
+     return texture2D(portraits,(vec2(mod(col,8.),7.-row)+cellUV)/8.);
+    }
+    void main(){
+     float col=floor(viewIndex);
+     vec4 a=sampleView(col),b=sampleView(col+1.);
+     float t=smoothstep(.32,.68,fract(viewIndex));
+     float alpha=mix(a.a,b.a,t);
+     if(alpha<.40)discard;
+     gl_FragColor=vec4(mix(a.rgb*a.a,b.rgb*b.a,t)/alpha,1.);
+    }`
+  });
+  miiCrowdHeads=new THREE.InstancedMesh(geo,material,seats.length);
+  for(let i=0;i<seats.length;i++){
+   heads.getMatrixAt(i,pose.matrix);miiCrowdHeads.setMatrixAt(i,pose.matrix);
+  }
+  miiCrowdHeads.frustumCulled=false;
+  scene.add(miiCrowdHeads);monkeyScenery.push(heads,hair);
+ }catch(error){console.warn('Gallery portraits unavailable',error)}
+ applyTheme();
 }
 installVenue().catch(console.error);
 importedAsset('ball').then(asset=>{
