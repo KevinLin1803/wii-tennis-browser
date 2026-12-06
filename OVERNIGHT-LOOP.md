@@ -101,7 +101,6 @@ Stop when any of these is true, then write the stop summary:
 - The usage script says STOP (exit 2 or 3).
 - Two passes in a row are rejected for the same gap (needs a human decision).
 - The remaining differences need new models or assets you don't have.
-- 12 passes are done.
 - **Goal reached:** a full-game recording that you can't tell apart from ref A at any of the key
   moments, apart from the monkey characters.
 
