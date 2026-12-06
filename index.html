@@ -659,6 +659,7 @@ function clearMonkeyGrip(m,swing,dt){
  // as the racket travels away into the follow-through.
  if(swing?.impact)m.g.position.addScaledVector(worldOffset,-(1-ease(clamp((swing.t-dt)/.09,0,1))));
 }
+const volleyTransition=[0.0, 0.00685, 0.0291, 0.0693, 0.13, 0.21223, 0.31092, 0.4195, 0.53139, 0.64, 0.73943, 0.82647, 0.89859, 0.95324, 0.98789, 1.0];
 function animateTennis(p,dt){
  const m=p.mesh,plan=S.plan;
  let sw=p.swing;
@@ -693,7 +694,8 @@ function animateTennis(p,dt){
  const untilContact=approaching?(p.human&&ball.pos.z-p.pos.z<.9?Math.max(0,estimatedContact):estimatedContact):Infinity;
  const netIncoming=p.role==='front'&&plan?.hitter===p&&plan.mode==='volley'&&ball.live&&ball.lastTeam!==p.team&&ball.bounces===0&&Math.abs(ball.vel.z)>.01;
  const netTime=netIncoming?(arrival??(plan.pt.z-ball.pos.z)/ball.vel.z):Infinity;
- const netPrep=!sw&&netTime>=0&&netTime<.32;
+ const repeatVolley=sw?.volley&&netTime>=0&&netTime<.25;
+ const netPrep=(!sw||repeatVolley)&&netTime>=0&&netTime<.32;
  const contactFrameTime=46/60;
  // The predicted intercept is available before the first bounce.
  const groundTime=plan?.hitter===p&&plan.mode==='ground'&&!plan.wide&&ball.live&&ball.lastTeam!==p.team
@@ -876,7 +878,7 @@ function animateTennis(p,dt){
  m.wristRest=m.handBone.quaternion.clone();
  if(netPrep||sw?.volley){
   const t=netPrep?-netTime:Math.max(0,sw.t-dt);
-  const w=netPrep?ease(clamp((t+.32)/.13,0,1)):1-ease(clamp((t-.67)/.21,0,1));
+  const w=repeatVolley?1:netPrep?ease(clamp((t+.32)/.13,0,1)):1-ease(clamp((t-.67)/.21,0,1));
   const impact=netPrep?new THREE.Vector3(plan.pt.x,plan.pt.y,plan.pt.z):sw.impact;
   const backhand=netPrep?(impact.x-p.target.x)*rside(p)<0:sw.type==='backhand';
   const s=side(p.team),r=rside(p)*(backhand?-1:1);
@@ -928,12 +930,29 @@ function animateTennis(p,dt){
    .lerp(at(-.13,.70,-.52),drop).lerp(at(.30,.75,-.42),reset);
   // Lead the grip toward the net while the hoop crosses in front of the face.
   target.z-=s*.24*Math.sin(Math.PI*clamp(t/.17,0,1));
+  if(repeatVolley){
+   if(!sw.recoveryGrip){
+    sw.recoveryGrip=(m.lastVolleyGrip||wrist).clone().sub(m.g.position);
+    sw.recoveryAim=(m.lastVolleyAim||reach).clone();
+    sw.recoveryBed=m.lastVolleyBed.clone().sub(m.g.position);
+    sw.recoveryTime=Math.max(dt,netTime);
+   }
+   const frame=clamp(1-netTime/sw.recoveryTime,0,1)*15,i=Math.floor(frame);
+   const blend=lerp(volleyTransition[i],volleyTransition[Math.min(i+1,15)],frame-i);
+   target.copy(m.g.position).add(sw.recoveryGrip).lerp(impactGrip,blend);
+   aim.copy(sw.recoveryAim).lerp(reach,blend).normalize();
+  }
   hand.position.lerp(parent.worldToLocal(target),w);
   m.g.updateMatrixWorld(true);
   const origin=hand.getWorldPosition(new THREE.Vector3());
   const from=parent.worldToLocal(strings.getWorldPosition(new THREE.Vector3())).sub(parent.worldToLocal(origin.clone())).normalize();
   const to=parent.worldToLocal(origin.clone().add(aim)).sub(parent.worldToLocal(origin)).normalize();
   hand.quaternion.slerp(new THREE.Quaternion().setFromUnitVectors(from,to).multiply(hand.quaternion),w);
+  if(repeatVolley){
+   const u=ease(clamp(1-netTime/sw.recoveryTime,0,1));
+   const goal=m.g.position.clone().add(sw.recoveryBed).lerp(impact,u);
+   hand.position.add(parent.worldToLocal(goal).sub(parent.worldToLocal(strings.getWorldPosition(new THREE.Vector3()))));
+  }
  }
  const widePrep=!sw&&approaching&&plan.wide&&untilContact>=0&&untilContact<.46;
  if(widePrep||sw?.wide){
@@ -1090,7 +1109,7 @@ function animateTennis(p,dt){
   }
   m.g.position.y-=low;
  }
- if(sw?.impact && !sw.followPath){
+ if(sw?.impact && !sw.followPath && !repeatVolley){
   const parent=m.handBone.parent;
   m.g.updateMatrixWorld(true);
   if(!sw.offset){
@@ -1121,6 +1140,11 @@ function animateTennis(p,dt){
  }
  applyCourtFootwork(p,gait,gaitWeight);
  clearMonkeyGrip(m,sw,dt);
+ if(sw?.volley){
+  m.lastVolleyGrip=m.handBone.getWorldPosition(m.lastVolleyGrip||new THREE.Vector3());
+  m.lastVolleyBed=m.model.userData.strings.getWorldPosition(m.lastVolleyBed||new THREE.Vector3());
+  (m.lastVolleyAim ||= new THREE.Vector3()).copy(m.lastVolleyBed).sub(m.lastVolleyGrip).normalize();
+ }
 }
 const miiTpl={},tennisTpl={}; // loaded GLB scenes, filled in by loadMii()/loadTennis()
 const players=[
