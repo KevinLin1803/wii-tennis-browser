@@ -122,3 +122,14 @@ Verdict: Accept / Reject - <one honest sentence>
 ```
 
 <!-- passes go below this line -->
+
+## Pass 01 – Mii player and venue silhouettes
+
+Usage start 26.0% with 5% reserved. The user authorized using Miis for a closer copy before the loop began. Review the Mii presentation while retaining the selectable monkey mode.
+
+Compared A 02:14.10–02:15.55, B approximately 00:21–00:22 and C 00:17.69–00:18.49. On the seeded baseline, both teams have broad ears, a tail and a single pear-shaped torso. The reference players have narrower shirt/pelvis silhouettes, human heads and small, detached racket hands. The monkey signage and additional foreground foliage also differ from A's far wall.
+
+Accept. New installs now start in the existing Mii mode. The before/after sheet shows the hair, separated shirt/pelvis, and exposed racket hand in the same poses as the first pass baseline. Existing theme preferences still load. Full game 4–0 with four replays, volleys, win screen and no captured console errors. The seed did not reach deuce. Median/p95 render submission took 0.5/0.9 ms in the full game. The 144-case ball-flight check passed. Video includes the game effects mix. System-synthesized calls are logged in the metrics and shown on the HUD.
+
+Evidence in [comparison](evidence/overnight/01-character/sheet.jpg), [playthrough](evidence/overnight/01-character/full-game.mp4), and [key moments](evidence/overnight/01-character/playthrough.jpg).
+Usage 26.0% → 27.0% (cost 1.0%). Pre-recording gate 27.0% with 5% reserved.
