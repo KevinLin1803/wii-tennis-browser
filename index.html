@@ -487,6 +487,25 @@ function addMonkeyAppearance(model,o){
  body.castShadow=true;chest.add(body);model.userData.monkeyTorso=body;
  stroke(mount(pelvis),[[0,.54,-.075],[.01,.45,-.26],[.12,.42,-.38],[.21,.52,-.42],[.21,.63,-.39],[.14,.67,-.35],[.10,.62,-.35]],.037,fur);
 }
+// Shape the skinned facial features in bind space so they follow every head pose.
+const miiFaces={
+ You:{eye:1.15,height:.88,brow:-.10,mouth:.92,smile:.007},
+ Pip:{eye:1.38,height:1.03,brow:.10,mouth:1.12,smile:.019},
+ Rook:{eye:1.28,height:.72,brow:.24,mouth:1.22,smile:-.009},
+ Tess:{eye:1.12,height:1.10,brow:-.16,mouth:.94,smile:.015}
+};
+function shapeMiiFace(mesh,profile){
+ const brow=mesh.name.startsWith('Eyebrow'),eye=!brow&&mesh.name.startsWith('Eye'),mouth=mesh.name==='Mouth';
+ if(!brow&&!eye&&!mouth)return;
+ const geom=mesh.geometry.clone(),pos=geom.attributes.position;
+ for(let i=0;i<pos.count;i++){
+  const x=pos.getX(i),y=pos.getY(i),side=Math.sign(x),offset=x-side*.091;
+  if(mouth)pos.setXYZ(i,x*profile.mouth,y+profile.smile*(x/.061)**2,pos.getZ(i)+.004);
+  else if(brow)pos.setXYZ(i,side*.091+offset*1.12,y-.013+profile.brow*side*offset,pos.getZ(i)+.007);
+  else pos.setXYZ(i,side*.091+offset*profile.eye,1.458+(y-1.458)*profile.height,pos.getZ(i)+.005);
+ }
+ geom.computeBoundingSphere();mesh.geometry=geom;
+}
 function buildTennisPlayer(o,tpl){
  const g=new THREE.Group(),model=THREE.SkeletonUtils.clone(tpl.scene);
  const colours={Tennis_shirt:o.shirt,Rounded_pelvis:o.shorts,Head:o.skin,Nose:o.skin,
@@ -498,6 +517,7 @@ function buildTennisPlayer(o,tpl){
   if(colour!==undefined){n.material=n.material.clone();n.material.color.setHex(colour)}
  });
  if(settings.theme==='monkey') addMonkeyAppearance(model,o);
+ else model.traverse(n=>{if(n.isMesh)shapeMiiFace(n,miiFaces[o.name])});
  const grip=model.getObjectByName('Racket_grip');
  const handIndex=grip.geometry.attributes.skinIndex.getX(0);
  const handBone=grip.skeleton.bones[handIndex];
