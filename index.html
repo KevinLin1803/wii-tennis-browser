@@ -1201,9 +1201,11 @@ function animateTennis(p,dt){
  }
  if(widePrep||sw?.wide)keepGripInReach(m);
  applyCourtFootwork(p,gait,gaitWeight);
- if(sw?.wide&&!sw.puffed&&sw.t>=.16){
-  const foot=m.model.getObjectByName(sw.type==='backhand'?'shoeL':'shoeR').getWorldPosition(new THREE.Vector3());
-  if(foot.y<=.15){sw.puffed=true;startDivePuff(foot,rside(p)*(sw.type==='backhand'?-1:1))}
+ if(sw?.wide&&!sw.puffed&&sw.t>=.18){
+  const left=m.model.getObjectByName('shoeL').getWorldPosition(new THREE.Vector3());
+  const right=m.model.getObjectByName('shoeR').getWorldPosition(new THREE.Vector3());
+  const foot=left.y<right.y?left:right;
+  if(foot.y<=.21){sw.puffed=true;startDivePuff(foot,rside(p)*(sw.type==='backhand'?-1:1))}
  }
  clearMonkeyGrip(m,sw,dt);
  if(sw?.volley){
@@ -1869,11 +1871,17 @@ const ease=k=>k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;
 // Replay stores the landing origin and effect age along with the player poses.
 const puffOrigin=new THREE.Object3D(),puffState=new THREE.Object3D();
 const puffCloud=new THREE.Group();scene.add(puffCloud);puffState.position.x=1;
-const puffMaterial=new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,depthWrite:false});
-for(let i=0;i<5;i++){
- const mote=new THREE.Mesh(new THREE.SphereGeometry(1,9,6),puffMaterial);
- puffCloud.add(mote);
-}
+const dustCanvas=document.createElement('canvas');
+dustCanvas.width=dustCanvas.height=64;
+const dustBrush=dustCanvas.getContext('2d');
+const dustGradient=dustBrush.createRadialGradient(32,32,1,32,32,31);
+dustGradient.addColorStop(0,'rgba(249,252,255,.85)');
+dustGradient.addColorStop(.42,'rgba(238,245,250,.60)');
+dustGradient.addColorStop(1,'rgba(226,239,247,0)');
+dustBrush.fillStyle=dustGradient;dustBrush.fillRect(0,0,64,64);
+const puffMaterial=new THREE.SpriteMaterial({map:new THREE.CanvasTexture(dustCanvas),transparent:true,depthWrite:false});
+const dustLobes=[[-.65,-.18,.60],[-.35,.27,.50],[.20,.34,.55],[.49,-.11,.63],[.06,-.25,.47]];
+for(const lobe of dustLobes)puffCloud.add(new THREE.Sprite(puffMaterial));
 function startDivePuff(foot,direction){
  puffOrigin.position.set(foot.x,.09,foot.z);puffState.position.set(0,direction,0);
 }
@@ -1895,13 +1903,17 @@ function drawServeStreak(){
  streak.scale.set(.078,length,.078);
 }
 function drawDivePuff(){
- const u=clamp(puffState.position.x/.32,0,1);
+ const u=clamp(puffState.position.x/.26,0,1);
  puffCloud.visible=u<1;
  if(!puffCloud.visible)return;
- puffCloud.position.copy(puffOrigin.position);puffMaterial.opacity=.87*(1-u);
+ const spread=1-(1-u)*(1-u);
+ puffCloud.position.copy(puffOrigin.position);
+ puffMaterial.opacity=.74*Math.min(1,u/.16)*(1-ease(clamp((u-.25)/.75,0,1)));
  puffCloud.children.forEach((m,i)=>{
-  m.position.set(-puffState.position.y*(i*.075+u*.21),u*(.12+.035*(i%3)),.055*Math.sin(i*2.4));
-  m.scale.setScalar((.095+.018*(i%3))*(.55+Math.sin(Math.PI*u)));
+  const [x,z,size]=dustLobes[i];
+  m.position.set(puffState.position.y*x*(.18+spread),.02+.08*spread,z*spread);
+  const width=size*(.55+.65*spread);
+  m.scale.set(width,width*.68,1);
  });
 }
 function animate(dt,t){
