@@ -1157,7 +1157,7 @@ function loadTennis(){
  const loader=new THREE.GLTFLoader();
  return Promise.all([
   loader.loadAsync('models/mii/Tennis_Animations.glb?v=2811d7c632d5'),
-  loader.loadAsync('models/mii/Hop_Groundstrokes.glb?v=grip-arc-2')
+  loader.loadAsync('models/mii/Hop_Groundstrokes.glb?v=contact-60fps')
  ]).then(([gltf,groundstrokes])=>{
   gltf.animations.push(...groundstrokes.animations);
   if(!tennisClips.every(name=>gltf.animations.some(clip=>clip.name===name))){
