@@ -494,6 +494,12 @@ const faceLooks={
  sarah:{skin:0x60402f,hair:0x1e191b},
  elisa:{skin:0xbba38e,hair:0x634734}
 };
+// Eye centres and extents in the three reference portraits, in texture UV space.
+const eyeRegions={
+ mike:[.306,.671,.415,.139,.060],
+ sarah:[.308,.692,.449,.133,.071],
+ elisa:[.313,.650,.520,.140,.063]
+};
 const faceMaps={};
 function dressMiiHead(model,id){
  const head=model.getObjectByName('Head'),look=faceLooks[id],map=faceMaps[id];
@@ -523,14 +529,24 @@ function dressMiiHead(model,id){
   part.material.roughness=.95;
   part.material.onBeforeCompile=shader=>{
    shader.uniforms.featureMap={value:map};
+   const [left,right,height,rx,ry]=eyeRegions[id];
+   shader.uniforms.eyeCentres={value:new THREE.Vector3(left,right,height)};
+   shader.uniforms.eyeRadius={value:new THREE.Vector2(rx,ry)};
    shader.uniforms.lowerFaceStretch={value:id==='sarah'?-.04:.16};
    shader.vertexShader='varying vec3 faceRest;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nfaceRest=position;');
-   shader.fragmentShader='varying vec3 faceRest; uniform sampler2D featureMap; uniform float lowerFaceStretch;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+   shader.fragmentShader='varying vec3 faceRest; uniform vec3 eyeCentres; uniform vec2 eyeRadius; uniform sampler2D featureMap; uniform float lowerFaceStretch;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
     #include <map_fragment>
     vec2 uvFace=vec2((faceRest.x-.007)/.56+.5,(faceRest.y-1.10)/.68);
     uvFace.y+=lowerFaceStretch*max(.405-uvFace.y,0.);
     vec4 detail=texture2D(featureMap,uvFace);
     diffuseColor.rgb=mix(diffuseColor.rgb,detail.rgb*.85,detail.a*smoothstep(.02,.11,faceRest.z));
+    float eyeX=min(abs(uvFace.x-eyeCentres.x),abs(uvFace.x-eyeCentres.y));
+    float eyeDistance=length(vec2(eyeX,uvFace.y-eyeCentres.z)/eyeRadius);
+    float eyeInk=(1.-smoothstep(.78,1.08,eyeDistance))*detail.a*smoothstep(.06,.13,faceRest.z);
+   `).replace('#include <tonemapping_fragment>',`
+    // The recorded whites and dark upper lids are already lit in the footage.
+    gl_FragColor.rgb=mix(gl_FragColor.rgb,detail.rgb,eyeInk*.85);
+    #include <tonemapping_fragment>
    `);
   };
  }
@@ -1261,7 +1277,7 @@ function loadTennis(){
   loader.loadAsync('models/mii/Tennis_Animations.glb?v=2811d7c632d5'),
   loader.loadAsync('models/mii/Hop_Groundstrokes.glb?v=contact-60fps'),
   Promise.all(Object.keys(faceLooks).map(async id=>{
-   try{faceMaps[id]=await new THREE.TextureLoader().loadAsync('models/mii/'+id+'-features.png')}
+   try{faceMaps[id]=await new THREE.TextureLoader().loadAsync('models/mii/'+id+'-features.png?v=aligned24')}
    catch(error){console.warn('Mii face texture unavailable',id,error)}
   }))
  ]).then(([gltf,groundstrokes])=>{
