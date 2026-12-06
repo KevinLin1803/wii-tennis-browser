@@ -197,3 +197,11 @@ Usage start 30.0%, reserve 0.0%. A 00:44.48, 00:52.71 and 00:59.56 show broad li
 Accept. In replay the light centre strap and decorated end panels are now readable, including on the far post. The top is level and meets the same gameplay collision height as the generated net. The 4–0 recording includes all four replays without errors.
 [Comparison](evidence/overnight/09-net/sheet.jpg) · [Key moments](evidence/overnight/09-net/playthrough.jpg) · [Full game](evidence/overnight/09-net/full-game.mp4).
 Usage 30.0% → 30.0% (cost 0.0%). Pre-recording gate 30.0%.
+
+## Pass 10 – Team racket finish
+
+Usage start 30.0%, reserve 0.0%. Compare A 00:44.48 (blue near-side player racket) and 00:59.56 (silver opponents' frames) and B 00:21–00:22. The current asset applies the same dark navy finish to every player's equipment.
+
+Accept. In the side replay, the far team's racket has a lighter silver rim like the reference. Its grip stays dark and the player's blue racket remains identifiable at the baseline. The full 4–0 game completed without errors.
+[Comparison](evidence/overnight/10-rackets/sheet.jpg) · [Key moments](evidence/overnight/10-rackets/playthrough.jpg) · [Full game](evidence/overnight/10-rackets/full-game.mp4).
+Usage 30.0% → 30.0% (cost 0.0%). Pre-recording gate 30.0%.

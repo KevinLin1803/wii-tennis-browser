@@ -385,8 +385,8 @@ function buildMiiPlayer(o,tpl){
  g.scale.setScalar(MII_SCALE);
  return{g,legs,yaw,pitch,off,head};
 }
-let downloadedRacket;
-function fitRacket(model){
+let downloadedRacket,silverRacketFrame;
+function fitRacket(model,team){
  const grip=model.getObjectByName('Racket_grip');
  if(!grip || !grip.skeleton)return;
  const skeleton=grip.skeleton;
@@ -401,7 +401,11 @@ function fitRacket(model){
  sweetSpot.position.y=.078;
  mount.add(sweetSpot);
  model.userData.strings=sweetSpot;
- mount.add(THREE.SkeletonUtils.clone(downloadedRacket));
+ const racket=THREE.SkeletonUtils.clone(downloadedRacket);
+ if(team===1)racket.traverse(part=>{
+  if(part.isMesh&&part.material.name==='Blue_tns_rkt')part.material=silverRacketFrame;
+ });
+ mount.add(racket);
  model.traverse(n=>{if(n.name.startsWith('Racket_'))n.visible=false});
  skeleton.bones[boneIndex].add(mount);
   if(!downloadedRacket.userData.clearanceSamples){
@@ -500,7 +504,7 @@ function buildTennisPlayer(o,tpl){
  const strings=new THREE.Object3D();
  strings.position.set(-.635,1.598,.185).applyMatrix4(grip.skeleton.boneInverses[handIndex]);
  handBone.add(strings);model.userData.strings=strings;
- if(downloadedRacket) fitRacket(model);
+ if(downloadedRacket) fitRacket(model,o.team);
  // The exported character faces +Z with its right hand at -X.
  model.scale.x=o.hand;
  g.add(model);g.rotation.y=o.team===0?Math.PI:0;
@@ -1388,8 +1392,24 @@ const racketReady=importedAsset('racket').then(asset=>{
   }
   if(material.map)material.map.anisotropy=renderer.capabilities.getMaxAnisotropy();
  });
+ // Recolour the blue enamel in the archive atlas while preserving the grip and decals.
+ let blue;
+ asset.traverse(part=>{if(part.isMesh&&part.material.name==='Blue_tns_rkt')blue=part.material});
+ const atlas=blue.map.image,canvas=document.createElement('canvas');
+ canvas.width=atlas.width;canvas.height=atlas.height;
+ const ctx=canvas.getContext('2d');ctx.drawImage(atlas,0,0);
+ const pixels=ctx.getImageData(0,0,canvas.width,canvas.height);
+ for(let i=0;i<pixels.data.length;i+=4){
+  const [r,g,b]=pixels.data.subarray(i,i+3);
+  if(b<=r+16||b<=g+12)continue;
+  const silver=Math.round(108+.53*b);
+  pixels.data[i]=silver-5;pixels.data[i+1]=silver-2;pixels.data[i+2]=silver;
+ }
+ ctx.putImageData(pixels,0,0);
+ const silver=blue.clone();silver.map=blue.map.clone();silver.map.image=canvas;silver.map.needsUpdate=true;
+ silverRacketFrame=silver;
  downloadedRacket=asset;
- players.forEach(p=>{if(p.mesh.mixer)fitRacket(p.mesh.g.children[0])});
+ players.forEach(p=>{if(p.mesh.mixer)fitRacket(p.mesh.g.children[0],p.team)});
 }).catch(console.error);
 const ballSh=new THREE.Mesh(new THREE.CircleGeometry(.12,18),new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:.35,depthWrite:false}));ballSh.rotation.x=-Math.PI/2;ballSh.position.y=.012;scene.add(ballSh);
 const ball={pos:new THREE.Vector3(0,1,12),vel:new THREE.Vector3(),live:false,held:true,rallyFlight:false,spinAxis:new THREE.Vector3(1,0,0),spinRate:0,lastTeam:0,bounces:0,serve:false,box:null};
