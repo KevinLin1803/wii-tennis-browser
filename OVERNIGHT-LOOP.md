@@ -149,3 +149,11 @@ Usage start 28.0% with 1.0% reserved. Compared A 02:14.10–02:15.55 and 02:35.7
 Accept. The shadow-receiving surface above the imported grass and corrected sun direction give the running and airborne players a moving silhouette to the left, visible in the rally and replay panels. The baked turf colours are preserved. Targeted p95 submission time measured 1.1 ms both before and after. Full keyboard game finished 4–0 with four replays and zero captured console errors. Deuce, advantage, two-point win and 144 trajectory checks passed.
 [Comparison](evidence/overnight/03-shadows/sheet.jpg) · [Full game](evidence/overnight/03-shadows/full-game.mp4) · [Key moments](evidence/overnight/03-shadows/playthrough.jpg).
 Usage 28.0% → 28.0% (cost 0.0%). Pre-recording gate 28.0%.
+
+## Pass 04 – Camera framing through a deep return
+
+Usage start 28.0% with the measured 0% reserve. Compared A 02:14.65–02:16.58 with an earlier seven-landmark court fit. Across that return the reference camera's vertical field of view is about 30.4 degrees, camera height is roughly 6.5 m, and downward pitch changes from 18.0 to 20.7 degrees. The game holds a single 17.2-degree tilt while retreating. At a deep intercept this shifts the near baseline and far court together vertically. Preserve the existing smooth player tracking and check the fit against court markings.
+
+Accept. Camera height and lens now use the reference fit, with pitch increasing as the camera backs away from a deep return. Across the saved Wii track, average projected error at seven court landmarks fell from 43.5 to 14.1 pixels at 736×414. The seed still finishes 4–0. The ordinary rally, wide sidelines and end screen remain framed. No console errors or trajectory/scoring regressions.
+[Comparison](evidence/overnight/04-camera/sheet.jpg) · [Full game](evidence/overnight/04-camera/full-game.mp4) · [Key moments](evidence/overnight/04-camera/playthrough.jpg).
+Usage 28.0% → 28.0% (cost 0.0%). Pre-recording gate 28.0%.
