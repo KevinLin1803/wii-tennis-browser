@@ -299,3 +299,7 @@ Usage 38% → 38%. Compared A 00:52.712 and 00:59.557. The sampled baseline boar
 ## Pass 19 – Courtside gallery windows and first row
 Usage 38% → 39%. A 00:52.712 and 00:59.557–01:01.065. Recessed gallery windows now grade from blue-gray at the eave to a light reflection above the warm sill. Lowered the front row slightly behind the board and broke up the repeated complexion pattern. The paired rings seen in the original replay stay at the same screen coordinates during the camera cut; they belong to the HUD. Accepted after the complete 4–2 match, six replays and no captured errors. The upper-tier spacing and roof framing still differ.
 [Stand comparison](evidence/overnight/19-gallery/sheet.jpg) · [Match](evidence/overnight/19-gallery/full-game.mp4).
+
+## Pass 20 – Trail exposure detail
+Usage 39% → 39%. The magnified opening Short at 00:00.633 reveals a defined interior and two distinguishable afterimages behind the ball. The first trail revision was too faint in a ball-centred crop. Three feathered discs now follow the ball history with measured spacing and progressively lower opacity. The full game completed 4–2 with three fast serves at 52.78–53.09 m/s and three ordinary serves at 18.44–19.15 m/s. Accept for improved trail readability. Compressed video, differing cameras and ball textures limit an exact visual comparison.
+[Ball detail](evidence/overnight/20-serve-exposures/sheet.jpg) · [60 fps comparison](evidence/overnight/20-serve-exposures/serve-comparison.mp4) · [Match](evidence/overnight/20-serve-exposures/full-game.mp4).
