@@ -221,3 +221,49 @@ Usage start 30.0%, reserve 0.0%. A 00:59.56–01:00.16 shows a relatively large 
 Accept. A timestamp diagnostic found the old replay picked a frame with the ball 2.13 m high and on the wrong half for point one. The new replay reads actual sample times and the scored bounce location. The ball now finishes against turf, with the landing lines and nearest defender readable in points two, three and four. The first close-up clips a defender at the left edge. The complete match reached 4–2, six replays, 107.4 seconds, p95 render submission 1.0 ms and no errors. The seed was identical but match events after replay diverged. The same endpoint index across recordings does not guarantee the same shot.
 [Comparison](evidence/overnight/12-replay-close/sheet.jpg) · [First four landings](evidence/overnight/12-replay-close/landings.jpg) · [Key moments](evidence/overnight/12-replay-close/playthrough.jpg) · [Full game](evidence/overnight/12-replay-close/full-game.mp4).
 Usage 30.0% → 30.0% (cost 0.0%). Pre-recording gate 30.0%.
+
+## Pass 13 – Ball shading during flight
+
+Usage start 31.0%, reserve 0.0%. C 00:17.69–00:17.99 isolates the tossed ball. A 00:52.71 and 00:59.56 show its bright upper side and darker amber edge at gameplay scale. Our imported ball has an unlit material. Test whether a directional light on the existing felt improves depth and visibility as the seams rotate.
+
+Reject. The ball gained roundness, but the same serve frame now has a lemon-yellow hotspot and an olive underside. C shows an orange cap divided by a pale seam, and those features are still unreadable in the game. At rally scale the alteration has little benefit. Reverted the material. Complete 4–2 game, six replays and no errors.
+[Comparison](evidence/overnight/13-ball-light/sheet.jpg) · [Enlarged toss](evidence/overnight/13-ball-light/toss.jpg) · [Trial recording](evidence/overnight/13-ball-light/full-game.mp4).
+Usage 31.0% → 31.0% (cost 0.0%). Pre-recording gate 31.0%.
+
+## Pass 14 – Ball felt and seam in motion
+
+Usage start 31.0%, reserve 0.0%. C 00:17.69–00:17.99 and A 00:52.71, 00:59.56 show separate amber and yellow felt panels. The packaged ball has a 256×128 two-colour felt atlas that the game replaces with a 64×32 repaint. Test the model's embedded atlas on the existing geometry, looking for a readable seam at toss and gameplay scale.
+
+Reject. At the gameplay toss frame the original atlas renders red-brown over nearly the entire visible hemisphere. The reference is predominantly light yellow with a narrow orange cap. At full-game scale the darker ball is harder to follow against the crowd. Reverted. The last trial ended 4–2 with six replays and zero captured errors.
+[Comparison](evidence/overnight/14-ball-atlas/sheet.jpg) · [Enlarged toss](evidence/overnight/14-ball-atlas/toss.jpg) · [Trial recording](evidence/overnight/14-ball-atlas/full-game.mp4).
+Usage 31.0% → 31.0% (cost 0.0%). Pre-recording gate 31.0%.
+
+## Stop summary
+
+Stopped under the two-consecutive-rejections condition. Passes 13 and 14 both failed to reproduce the reference ball's two-tone appearance at gameplay scale. No further pass started. Final weekly usage was 31.0%, below the 70% ceiling.
+
+[Latest accepted full game](evidence/overnight/12-replay-close/full-game.mp4) · [Six key moments](evidence/overnight/12-replay-close/playthrough.jpg) · [Last experimental recording](evidence/overnight/14-ball-atlas/full-game.mp4). The accepted match finished 4–2 in 107.4 seconds, with six replays and no captured errors. Separate regression checks covered deuce, both advantages, return to deuce, two-point victory and 144 ball-flight fixtures. The MP4 includes game effects. OS-synthesized speech is logged separately. Contact sheets and recordings are local evidence.
+
+Eleven accepted, three rejected. Accepted before/after sheets:
+
+- [01 Mii default, selectable Monkey mode](evidence/overnight/01-character/sheet.jpg)
+- [02 Rally score visibility](evidence/overnight/02-rally-hud/sheet.jpg)
+- [03 Court shadows](evidence/overnight/03-shadows/sheet.jpg)
+- [04 Lens and court framing](evidence/overnight/04-camera/sheet.jpg)
+- [05 Point-ending replay duration](evidence/overnight/05-replay/sheet.jpg)
+- [06 Score portraits and replay label](evidence/overnight/06-score-strip/sheet.jpg)
+- [07 Spectator silhouettes and clothing](evidence/overnight/07-spectators/sheet.jpg)
+- [08 Clear court at contact](evidence/overnight/08-hit-feedback/sheet.jpg)
+- [09 Level net, tape and posts](evidence/overnight/09-net/sheet.jpg)
+- [10 Opponent racket finish](evidence/overnight/10-rackets/sheet.jpg)
+- [12 Bounce timing and replay framing](evidence/overnight/12-replay-close/landings.jpg)
+
+Rejected [11 sideline tracking](evidence/overnight/11-replay-ball/landings.jpg) because the ball receded into the stands. Rejected [13 directional felt](evidence/overnight/13-ball-light/toss.jpg) and [14 the embedded atlas](evidence/overnight/14-ball-atlas/toss.jpg) for the ball visibility issues above.
+
+Three visible differences remain particularly clear:
+
+1. C 00:17.69–00:17.99. The toss should show a light panel with a curved seam and orange cap. The accepted match often shows one yellow disc.
+2. A 00:59.56–01:00.16. The original sideline replay keeps both defenders around the landing. Our first replay can crop the nearer defender while tracking the bounce.
+3. A 00:44.48 and 00:59.56. The original front row reads as individual faces and shirts against an open stand. Repeated heads and roof supports still dominate ours, particularly at the side angle.
+
+The last accepted game-code commit is c50a1e2. All commits are local.
