@@ -173,3 +173,11 @@ Usage start 29.0% (reserve 1.0%). Compared A 00:43.02, 00:58.03–00:59.56 and 0
 Accept. Four rendered player portraits now identify the two teams around a compact centred score. Scores stay hidden in live rallies and visible during the replay. The replay identifier moved to the lower left. The three-frame comparison now shows the same hierarchy as the source. The game generated the portrait PNGs from its existing rigs for both themes. Full 4–0 game, no captured console errors, four replays; deuce/advantage and trajectory checks passed.
 [Comparison](evidence/overnight/06-score-strip/sheet.jpg) · [Full game](evidence/overnight/06-score-strip/full-game.mp4) · [Key moments](evidence/overnight/06-score-strip/playthrough.jpg).
 Usage 29.0% → 29.0% (cost 0.0%). Pre-recording gate 29.0%.
+
+## Pass 07 – Spectator bodies and grandstand colour
+
+Usage start 29.0% (reserve 0%). Compared A 00:52.71 and 00:59.56, including the first row behind the boards. Reference spectators have light sleeves and visible hands at their sides. In the pass 06 replay the front rows read as bright, uninterrupted cones below identical round heads. Test the existing stadium-spectator body asset and the reference's more subdued clothing palette.
+
+Accept. The two replay views show distinct hands and subdued shirt colours across the front row. The full game reached 4–0 with four replays in 83.93 seconds. The 95th-percentile render submission was 0.90 ms. Scoring and 144 landing fixtures passed.
+[Comparison](evidence/overnight/07-spectators/sheet.jpg) · [Full game](evidence/overnight/07-spectators/full-game.mp4) · [Key moments](evidence/overnight/07-spectators/playthrough.jpg).
+Usage 29.0% → 30.0% (cost 1.0%). Pre-recording gate 30.0%.

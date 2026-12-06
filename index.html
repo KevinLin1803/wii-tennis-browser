@@ -1307,7 +1307,29 @@ async function installVenue(){
   parkBox(side*10.15,.95,0,.88,.07,32,0xa4ae90);
   for(let z=-15.4;z<=15.4;z+=.87)seats.push([side*10.15,1.05,z]);
  }
- const fans=new THREE.InstancedMesh(new THREE.CylinderGeometry(.14,.205,.51,12),mat(0xffffff),seats.length);
+ let bodyGeometry=new THREE.CylinderGeometry(.14,.205,.51,12),handGeometry;
+ try{
+  const spectator=await importedAsset('fan');
+  spectator.traverse(mesh=>{
+   if(!mesh.isSkinnedMesh)return;
+   const geometry=mesh.geometry.clone();
+   geometry.rotateY(Math.PI/2);geometry.center();geometry.scale(5,5,5);
+   const hands=[],shirt=[],joints=geometry.attributes.skinIndex;
+   const isHand=i=>mesh.skeleton.bones[joints.getX(i)].name.startsWith('hand_');
+   for(let i=0;i<geometry.index.count;i+=3){
+    const triangle=[0,1,2].map(k=>geometry.index.getX(i+k));
+    (triangle.filter(isHand).length>=2?hands:shirt).push(...triangle);
+   }
+   if(shirt.length&&hands.length){
+    bodyGeometry=geometry.clone();bodyGeometry.setIndex(shirt);
+    handGeometry=geometry;handGeometry.setIndex(hands);
+   }
+  });
+ }catch(error){console.warn('Spectator model unavailable',error)}
+ const fans=new THREE.InstancedMesh(bodyGeometry,mat(0xffffff),seats.length);
+ const hands=handGeometry&&new THREE.InstancedMesh(handGeometry,mat(0xffffff),seats.length);
+ if(hands)scene.add(hands);
+ const crowdShirts=[0xc7cec4,0xb4c8ca,0x9faac0,0xc1aba6,0xb0aa93,0x879e96,0xe0d8c7];
  const heads=new THREE.InstancedMesh(new THREE.SphereGeometry(.205,12,10),mat(0xffffff),seats.length);
  const hair=new THREE.InstancedMesh(new THREE.SphereGeometry(.213,12,8,0,2*Math.PI,0,1.38),mat(0xffffff),seats.length);
  const ears=new THREE.InstancedMesh(new THREE.SphereGeometry(.10,8,6),mat(0xb87948),seats.length*2);
@@ -1316,7 +1338,8 @@ async function installVenue(){
   const facing=Math.atan2(-x,-z);
   pose.position.set(x,y+.24,z);pose.rotation.y=facing;
   pose.scale.set(1,1,.82);pose.updateMatrix();fans.setMatrixAt(i,pose.matrix);
-  fans.setColorAt(i,color.setHex(shirtCols[i%shirtCols.length]));
+  fans.setColorAt(i,color.setHex(crowdShirts[i%crowdShirts.length]));
+  if(hands){hands.setMatrixAt(i,pose.matrix);hands.setColorAt(i,color.setHex(skinCols[i%skinCols.length]))}
   pose.position.y=y+.67;pose.scale.set(1,1.1,1);pose.updateMatrix();
   heads.setMatrixAt(i,pose.matrix);hair.setMatrixAt(i,pose.matrix);
   for(let e=0;e<2;e++){
