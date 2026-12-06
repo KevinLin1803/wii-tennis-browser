@@ -1323,7 +1323,7 @@ let miiCrowdHeads;
 function applyTheme(){
  const monkey=settings.theme==='monkey';
  document.querySelectorAll('.score-team img').forEach((img,i)=>{
-  img.src='models/score-faces/'+(monkey?'monkey':'mii')+i+'.png';
+  img.src='models/score-faces/'+(monkey?'monkey':'mii')+i+(monkey?'.png':'.png?v=eyes24');
  });
  monkeyScenery.forEach(n=>n.visible=monkey);
  if(miiCrowdHeads)miiCrowdHeads.visible=!monkey;
@@ -1666,6 +1666,9 @@ const sfx={
  crowd(a){if(!AC)return;const t=AC.currentTime;
   const n=noiseSrc(),f=AC.createBiquadFilter(),g=AC.createGain();f.type='bandpass';f.frequency.value=750;f.Q.value=.6;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.22*a,t+.35);g.gain.exponentialRampToValueAtTime(.0001,t+2.4);n.connect(f);f.connect(g);g.connect(master);n.start(t,Math.random());n.stop(t+2.5);
   const claps=Math.round(70*a);for(let i=0;i<claps;i++){const ct=t+Math.pow(Math.random(),1.6)*2;burst(ct,.025,rand(.04,.12)*a,'bandpass',rand(1200,2600),1.5)}},
+ pointNotes(){if(!AC)return;const t=AC.currentTime;
+  tone('sine',659,659,t+.08,.12,.095);tone('sine',880,880,t+.28,.16,.085);
+ },
  jingle(win=true){if(!AC)return;const t=AC.currentTime;const notes=win?[523,659,784,1047]:[392,349,330,262];notes.forEach((f,i)=>{tone('triangle',f,f*1.001,t+i*.13,.22,.18);tone('sine',f/2,f/2*1.001,t+i*.13,.22,.1)})}};
 function speak(txt){try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(txt);u.rate=.95;u.pitch=.85;speechSynthesis.speak(u)}catch(e){}}
 
@@ -1689,6 +1692,7 @@ const Q=[];const later=(s,fn)=>Q.push({at:S.time+s,fn});
 const gameOver=()=>{const[a,b]=S.pts;return(a>=4&&a-b>=2)||(b>=4&&b-a>=2)};
 
 function setupServe(){
+ S.pointWinner=null;
  players.forEach(p=>{p.swing=null;p.mesh.racketCarry=null;p.serveLanding=null;p.serveLaunch=null;p.tossT=0});Replay.clear(); // fresh recording for each point
  S.state='serveReady';S.plan=null;S.side=(S.pts[0]+S.pts[1])%2===0?'deuce':'ad';
  const d=S.side==='deuce'?1:-1;
@@ -1938,6 +1942,7 @@ function fault(){ball.live=false;S.faults++;S.plan=null;
  if(S.faults>=2){pointWon(1,'Double fault');return}
  S.state='between';bigMsg('Fault');speak('Fault');later(1.7,setupServe)}
 function pointWon(t,reason){
+ S.pointWinner=t;sfx.pointNotes();
  ball.live=false;S.pointAt=S.time;S.pointPos=ball.pos.clone();S.state='between';S.plan=null;S.pts[t]++;S.faults=0;
  bigMsg(reason);sfx.crowd(t===0?1:.5);cheerAmt=t===0?1:.45;updateScore();
  const call=callText();$('call').textContent=call;
@@ -2084,6 +2089,53 @@ function drawDivePuff(){
   m.scale.set(width,width*.68,1);
  });
 }
+// Point reactions sit just above the projected crown, at the same apparent
+// size for both doubles partners. Each player has an independent pair of notes.
+const pointReactions=new THREE.Group();scene.add(pointReactions);
+const noteImage=new THREE.TextureLoader().load('models/point-note.png');
+const angerStrip=new THREE.TextureLoader().load('models/point-anger.png');
+angerStrip.repeat.x=.25;
+function pointSprite(map,size){
+ const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map,sizeAttenuation:false,transparent:true,depthTest:false,depthWrite:false}));
+ sprite.scale.setScalar(size);sprite.renderOrder=5;pointReactions.add(sprite);return sprite;
+}
+const playerReactions=players.map(()=>({
+ notes:[pointSprite(noteImage,.023),pointSprite(noteImage,.023)],
+ anger:pointSprite(angerStrip,.027)
+}));
+const reactionAnchor=new THREE.Vector3();
+function drawPointReactions(){
+ const age=S.time-S.pointAt;
+ pointReactions.visible=S.state==='between'&&S.pointWinner!=null&&age>=0&&age<1.2;
+ if(!pointReactions.visible)return;
+ camera.updateMatrixWorld();
+ angerStrip.offset.x=(Math.floor(age*15)%4)*.25;
+ players.forEach((p,i)=>{
+  const {notes,anger}=playerReactions[i],won=p.team===S.pointWinner;
+  const head=p.mesh.model?.getObjectByName('Head');
+  if(head?.isSkinnedMesh){
+   const sk=head.skeleton,joint=head.geometry.attributes.skinIndex.getX(0);
+   reactionAnchor.set(0,1.77,0).applyMatrix4(sk.boneInverses[joint]);
+   sk.bones[joint].localToWorld(reactionAnchor);
+  }else p.mesh.g.localToWorld(reactionAnchor.set(0,1.96,0));
+  reactionAnchor.project(camera);
+  const fade=clamp((1.2-age)/.14,0,1);
+  anger.visible=!won&&!!angerStrip.image;
+  if(anger.visible){
+   anger.position.copy(reactionAnchor);anger.position.y+=.092+.006*Math.sin(age*15);
+   anger.position.unproject(camera);anger.material.opacity=fade;anger.material.rotation=.10*Math.sin(age*19);
+  }
+  notes.forEach((note,j)=>{
+   const phase=age-j*.28;
+   note.visible=won&&phase>=0&&!!noteImage.image;
+   if(!note.visible)return;
+   const u=(phase%.88)/.88;
+   note.position.copy(reactionAnchor);
+   note.position.x+=(.056+.102*j+.048*u)/camera.aspect;note.position.y+=.085+.018*j+.032*u+.008*Math.sin(u*Math.PI);
+   note.position.unproject(camera);note.material.opacity=fade*Math.min(1,(1-u)*5);
+  });
+ });
+}
 function animate(dt,t){
  puffState.position.x+=dt;drawDivePuff();
  document.body.classList.toggle('live-rally',S.state==='rally'&&!S.paused);
@@ -2119,6 +2171,7 @@ function animate(dt,t){
  // The Wii camera tips down a little as it retreats behind a deep receiver.
  const pitch=THREE.MathUtils.degToRad(18.1+clamp((cz-23.4)*1.5,0,2.6));
  camera.position.set(cx,6.53,cz);camera.lookAt(cx,6.53-Math.tan(pitch)*20,cz-20);
+ drawPointReactions();
  cheerAmt=Math.max(0,cheerAmt-dt*.45);updateCrowd(t);
  if(msgTimer>0){msgTimer-=dt;if(msgTimer<=0)$('msg').classList.remove('on')}
  if(fbTimer>0){fbTimer-=dt;if(fbTimer<=0)$('fb').classList.remove('on')}
@@ -2164,7 +2217,7 @@ const Replay={HZ:30,SEC:5,SLOW:.65,on:false,buf:[],n:0,head:0,acc:0,nodes:[],key
   const end=Math.min(this.timeAt(this.n-1),S.pointAt+.12);
   const lead=clamp(S.pointAt-S.lastHitAt+.22,1.05,2.05);
   this.startTime=Math.max(this.timeAt(0),end-lead);
-  this.on=true;this.next=next;this.t=0;this.len=end-this.startTime;this.snap(this.live);
+  pointReactions.visible=false;this.on=true;this.next=next;this.t=0;this.len=end-this.startTime;this.snap(this.live);
   this.camSave={p:camera.position.clone(),q:camera.quaternion.clone()};
   this.apply(this.frameAt(this.startTime));
   const landing=S.pointPos,endSide=landing.z>=0?1:-1;

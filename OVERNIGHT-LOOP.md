@@ -330,3 +330,12 @@ Usage 40% → 41%. A 00:22.247 and 00:42.950. Registered eye pixels from the 192
 ## Pass 25 – Playable lobs and slices
 Usage 41% → 42%. Compared A 02:13–02:19 for the contrast between baseline and angled returns. Added keyboard and camera swing choices for a high deep lob and a short backspin slice; CPU selection depends on court position. Launch, predicted bounce and live bounce share the same shape. The recorded 4–1 game mixed 24 drives, 20 slices and 13 lobs. Median first-bounce prediction: lob 1.43 s and 4.51 m peak, drive .82 s and 1.84 m peak, slice .78 s and .57 m rebound height. These are measured in-game values. All 144 existing ball-flight fixtures passed.
 [Game](evidence/overnight/25-shot-variety/full-game.mp4) · [Key moments](evidence/overnight/25-shot-variety/playthrough.jpg).
+
+## Pass 26 – Post-point notes and animated scribbles
+Usage 42% → 42%. A 00:57.50–00:59.25. Extracted a blue note and four moving scribble frames; anchored two staggered floating notes to each winner and the moving scribble to both losing players. Spread the notes apart after a first capture showed their outlines touching. Added a synthesized two-tone point cue. Symbols clear at the replay cut. Accepted after the full 4–1 game with all five replays, zero captured runtime errors, and both teams winning points.
+[Reference and game](evidence/overnight/26-point-reactions/sheet.jpg) · [Both reactions with audio](evidence/overnight/26-point-reactions/reactions.mp4).
+
+## Stop summary – eyes, return variety and reactions
+Three accepted passes across the two requested loops. Local changes only. Weekly usage 40% → 42%, below the 70% ceiling. The 60 fps [complete match](evidence/overnight/26-point-reactions/full-game.mp4) lasts 92.45 seconds. [Three returns aligned at contact](evidence/overnight/25-shot-variety/returns.mp4) includes a tracking line in the review only. [Eye comparison](evidence/overnight/24-eyes/sheet.jpg). A stale eye comparison was discarded; Sarah and Elisa pupil registration and post-point note spacing were corrected before acceptance.
+
+Remaining limits: the actual Wii raster and game lighting limit eye detail across camera angles (A 00:22.247/00:42.950); exact lob and slice physics are gameplay choices rather than measured reconstructions (A 02:13–02:19); point audio is synthesized, and a distant symbol may pass under the score strip like the reference (A 00:58.140). Full-game testing used keyboard controls. The physical webcam gesture path has not been play-tested.
