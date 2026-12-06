@@ -291,3 +291,7 @@ Usage 36% → 38% (37% at pre-recording gate). Compared A 00:22.247, 00:38.250 a
 ## Pass 17 – Sarah’s cheek under rotation
 Usage 38% → 38%. Compared A 00:38.250 and 00:42.950. Replaced the continuous oval with feathered regions for eyes, nose and lips. Accept for the three-quarter view: the pale arc from eye to jaw disappears without altering the silhouette. The independent frontal feature correlation for Sarah changes from .772 to .751; the two blue portraits are .750 and Elisa .752. The 4–2 full game finished cleanly. Further verification of 98% likeness needs higher-resolution, multi-angle references of these same faces in matched lighting.
 [Before and after](evidence/overnight/17-cheeks/sheet.jpg) · [Game](evidence/overnight/17-cheeks/full-game.mp4).
+
+## Pass 18 – Stand lighting, gallery and spectators
+Usage 38% → 38%. Compared A 00:52.712 and 00:59.557. The sampled baseline board moved from RGB (39,71,36) to (74,105,72), against the shaded reference (70,101,69). Subdued the high-contrast polygon pattern in the upper gallery, narrowed the hedge crowns and added facial features to the instanced crowd. An independent reviewer accepted the baseline and found the sideline still too dark by roughly 8–15 levels. The 60 fps full game reached 4–2, six replays, no captured errors.
+[Comparison](evidence/overnight/18-stands/sheet.jpg) · [Full game](evidence/overnight/18-stands/full-game.mp4).

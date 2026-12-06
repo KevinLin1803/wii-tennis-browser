@@ -1366,20 +1366,26 @@ async function installVenue(){
     miiSigns.push({mesh:n,wallGeometry,wallMaterial,signGeometry:n.geometry,signMaterial:n.material});
    }
    if(n.isMesh && (n.material.name==='tns_IN_e1a' || n.material.name==='tns_logo_d' || /^tns_S_(tree|a)$/.test(n.material.name)))n.visible=false;
-   if(n.isMesh && /^tns_(gallery|WALL|tree)/.test(n.material.name)){
+   if(n.isMesh && /^tns_(gallery|WALL|tree|logo)/.test(n.material.name)){
     const material=n.material;
     if(material.map)material.map.anisotropy=renderer.capabilities.getMaxAnisotropy();
     // Shade the baked venue atlas by face direction and height above the turf.
     // Use model-space light because the court has a fixed quarter-turn in the scene.
     material.onBeforeCompile=shader=>{
+     shader.uniforms.sageWall={value:/^tns_(WALL_a|logo)/.test(material.name)?1:0};
+     shader.uniforms.upperSeats={value:material.name==='tns_gallery_a'?1:0};
      shader.vertexShader='varying vec3 vVenuePos; varying vec3 vVenueNormal;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vVenuePos=position; vVenueNormal=normal;');
-     shader.fragmentShader='varying vec3 vVenuePos; varying vec3 vVenueNormal;\n'+shader.fragmentShader.replace('#include <map_fragment>', `
+     shader.fragmentShader='uniform float sageWall; uniform float upperSeats; varying vec3 vVenuePos; varying vec3 vVenueNormal;\n'+shader.fragmentShader.replace('#include <map_fragment>', `
       #include <map_fragment>
       float sunlit=max(dot(normalize(vVenueNormal),normalize(vec3(-.45,.84,-.30))),0.);
       float sky=smoothstep(0.,.38,vVenuePos.y);
       float luminance=dot(diffuseColor.rgb,vec3(.299,.587,.114));
       vec3 paint=mix(vec3(luminance),diffuseColor.rgb,.70);
       diffuseColor.rgb=paint*(.82+.22*sky+.24*sunlit)+vec3(.045,.074,.060)*(.70+.65*sky)+vec3(.045,.034,.015)*sunlit;
+      // Lift shadowed wall paint towards the sampled sage while preserving white lettering.
+      diffuseColor.rgb+=sageWall*vec3(.134,.134,.138)*(1.-smoothstep(.48,.94,luminance));
+      vec3 shadedSeats=mix(vec3(.32,.38,.40),vec3(.62,.66,.64),luminance);
+      diffuseColor.rgb=mix(diffuseColor.rgb,shadedSeats,.84*upperSeats);
      `);
     };
     material.extensions={...material.extensions,derivatives:true};
@@ -1410,8 +1416,8 @@ async function installVenue(){
  const hedge=new THREE.InstancedMesh(new THREE.SphereGeometry(1,16,10),new THREE.MeshLambertMaterial({map:leaves}),48);
  const bush=new THREE.Object3D();
  for(let i=0;i<48;i++){
-  bush.position.set(-21+(i%24)*1.82,2.32+leafRandom()*.45,(i<24?-1:1)*(21.6+leafRandom()*.7));
-  bush.scale.set(1.45+leafRandom()*.65,.62+leafRandom()*.44,.95);
+  bush.position.set(-21+(i%24)*1.82,2.04+leafRandom()*.28,(i<24?-1:1)*(21.6+leafRandom()*.7));
+  bush.scale.set(1.65+leafRandom()*.65,.38+leafRandom()*.38,.95);
   bush.rotation.y=leafRandom()*Math.PI;bush.updateMatrix();hedge.setMatrixAt(i,bush.matrix);
   hedge.setColorAt(i,new THREE.Color().setHSL(.19+leafRandom()*.045,.19,.70+leafRandom()*.22));
  }
@@ -1433,8 +1439,8 @@ async function installVenue(){
  }
  // A courtside bench brings the front row out from under the grandstand roof.
  for(const side of [-1,1]){
-  parkBox(side*10.15,.46,0,.78,.92,32,0x527361);
-  parkBox(side*10.15,.95,0,.88,.07,32,0xa4ae90);
+  parkBox(side*10.15,.46,0,.78,.92,32,0x829b8d);
+  parkBox(side*10.15,.95,0,.88,.07,32,0xc5c8a6);
   for(let z=-15.4;z<=15.4;z+=.87)seats.push([side*10.15,1.05,z]);
  }
  let bodyGeometry=new THREE.CylinderGeometry(.14,.205,.51,12),handGeometry;
@@ -1459,8 +1465,19 @@ async function installVenue(){
  const fans=new THREE.InstancedMesh(bodyGeometry,mat(0xffffff),seats.length);
  const hands=handGeometry&&new THREE.InstancedMesh(handGeometry,mat(0xffffff),seats.length);
  if(hands)scene.add(hands);
- const crowdShirts=[0xc7cec4,0xb4c8ca,0x9faac0,0xc1aba6,0xb0aa93,0x879e96,0xe0d8c7];
- const heads=new THREE.InstancedMesh(new THREE.SphereGeometry(.205,12,10),mat(0xffffff),seats.length);
+ const crowdShirts=[0xd4d1bc,0xc1c9c1,0xa7b1ba,0xc9b8ad,0xd1c8a7,0xabb6a5,0xe0d8c7];
+ // A single wrapped map keeps the front row legible through the sideline replay.
+ const crowdFace=document.createElement('canvas');crowdFace.width=128;crowdFace.height=64;
+ const faceInk=crowdFace.getContext('2d');
+ faceInk.fillStyle='#fff';faceInk.fillRect(0,0,128,64);
+ faceInk.fillStyle='#302d2c';
+ for(const x of [26,38]){
+  faceInk.beginPath();faceInk.ellipse(x,34,1.8,2.6,0,0,2*Math.PI);faceInk.fill();
+ }
+ faceInk.strokeStyle='#72564b';faceInk.lineWidth=1.4;
+ faceInk.beginPath();faceInk.moveTo(29,40);faceInk.quadraticCurveTo(32,42,35,40);faceInk.stroke();
+ const heads=new THREE.InstancedMesh(new THREE.SphereGeometry(.205,16,12),
+  new THREE.MeshLambertMaterial({map:new THREE.CanvasTexture(crowdFace)}),seats.length);
  const hair=new THREE.InstancedMesh(new THREE.SphereGeometry(.213,12,8,0,2*Math.PI,0,1.38),mat(0xffffff),seats.length);
  const ears=new THREE.InstancedMesh(new THREE.SphereGeometry(.10,8,6),mat(0xb87948),seats.length*2);
  const pose=new THREE.Object3D(),color=new THREE.Color();
