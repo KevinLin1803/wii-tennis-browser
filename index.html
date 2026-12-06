@@ -699,6 +699,18 @@ function clearMonkeyGrip(m,swing,dt){
  if(swing?.impact)m.g.position.addScaledVector(worldOffset,-(1-ease(clamp((swing.t-dt)/.09,0,1))));
 }
 const volleyTransition=[0.0, 0.00685, 0.0291, 0.0693, 0.13, 0.21223, 0.31092, 0.4195, 0.53139, 0.64, 0.73943, 0.82647, 0.89859, 0.95324, 0.98789, 1.0];
+function keepGripInReach(m){
+ const hand=m.handBone,parent=hand.parent;
+ m.g.updateMatrixWorld(true);
+ const grip=hand.getWorldPosition(new THREE.Vector3());
+ const chest=m.model.getObjectByName('torso').getWorldPosition(new THREE.Vector3());
+ const dx=grip.x-chest.x,dz=grip.z-chest.z,d=Math.hypot(dx,dz);
+ if(d<=.72)return;
+ // Preserve the world-space contact while sharing the extension with the body.
+ const excess=(d-.72)/d;
+ m.g.position.x+=dx*excess;m.g.position.z+=dz*excess;
+ m.g.updateMatrixWorld(true);hand.position.copy(parent.worldToLocal(grip));
+}
 function animateTennis(p,dt){
  const m=p.mesh,plan=S.plan;
  let sw=p.swing;
@@ -773,6 +785,7 @@ function animateTennis(p,dt){
    const walking=regularPrep?ease(clamp((groundTime-.15)/.25,0,1)):ease(clamp((phase-.38)/.24,0,1));
    applyCourtFootwork(p,gait,walking*gait.weight);
   }
+  keepGripInReach(m);
   clearMonkeyGrip(m,sw,dt);
   if(!regularPrep){
    if(contactFrameTime+phase>=duration){
@@ -993,7 +1006,8 @@ function animateTennis(p,dt){
    hand.position.add(parent.worldToLocal(goal).sub(parent.worldToLocal(strings.getWorldPosition(new THREE.Vector3()))));
   }
  }
- const widePrep=!sw&&approaching&&plan.wide&&untilContact>=0&&untilContact<.46;
+ const widePrep=!sw&&approaching&&plan.wide&&untilContact>=0&&untilContact<.46&&
+  (plan.pt.x-p.pos.x)*rside(p)*(plan.stroke==='backhand'?-1:1)>regularGroundstrokeReach;
  if(widePrep||sw?.wide){
   const t=widePrep?-untilContact:Math.max(0,sw.t-dt);
   const weight=widePrep?ease(1-untilContact/.46):1-ease(clamp((t-.91)/.21,0,1));
@@ -1027,7 +1041,7 @@ function animateTennis(p,dt){
   pointSegment(backhand?shinR:shinL,backhand?shoeR:shoeL,new THREE.Vector3(-.89*r,-.30,-.24*s),trail);
   const atSole=Math.min(shoeR.getWorldPosition(new THREE.Vector3()).y,shoeL.getWorldPosition(new THREE.Vector3()).y);
   const flight=clamp((t+.15)/.34,0,1);
-  m.g.position.y+=.19*4*flight*(1-flight);
+  m.g.position.y+=.28*4*flight*(1-flight);
   m.g.position.y+=(.064-atSole)*lunge;
   m.g.updateMatrixWorld(true);
   const hand=m.handBone,parent=hand.parent,strings=m.model.userData.strings;
@@ -1036,8 +1050,13 @@ function animateTennis(p,dt){
   }
   const wrist=hand.getWorldPosition(new THREE.Vector3()),tip=strings.getWorldPosition(new THREE.Vector3());
   const length=tip.distanceTo(wrist);
-  const reach=new THREE.Vector3(.17*r,.94,-.31*s).normalize();
+  const reach=new THREE.Vector3(.68*r,.91,-.31*s).normalize();
   const impact=widePrep?new THREE.Vector3(plan.pt.x,plan.pt.y,plan.pt.z):sw.impact;
+  // Carry the torso and shoes into the reach before fitting the hand to the ball.
+  const launch=ease(clamp((t+.20)/.18,0,1))*(1-ease(clamp((t-.18)/.38,0,1)));
+  m.g.position.x+=r*Math.max(0,(impact.x-p.pos.x)*r-1.05)*launch;
+  m.g.position.z+=(impact.z+s*.64-p.pos.z)*launch;
+  m.g.updateMatrixWorld(true);
   const strike=impact.clone().addScaledVector(reach,-length);
   const upright=new THREE.Vector3(.06*r,.98,.14*s);
   const lateral=new THREE.Vector3(.98*r,.02,.13*s);
@@ -1183,6 +1202,7 @@ function animateTennis(p,dt){
    m.handBone.position.lerp(pos,weight);m.handBone.quaternion.slerp(rotation,weight);
   }else m.racketCarry=null;
  }
+ if(widePrep||sw?.wide)keepGripInReach(m);
  applyCourtFootwork(p,gait,gaitWeight);
  clearMonkeyGrip(m,sw,dt);
  if(sw?.volley){
@@ -1606,7 +1626,7 @@ function shoot(p,tg,t,o={}){
   }
   break;
  }
- historyCount=0;ball.rallyFlight=rally;
+ historyCount=0;ball.fastServe=!!o.fast;ball.rallyFlight=rally;
  // The seam is visible in the footage, but its RPM cannot be resolved.
  // Use a readable topspin about the cross-flight axis, recorded by instant replay.
  ball.spinAxis.set(v.z,0,-v.x).normalize();
@@ -1615,7 +1635,7 @@ function shoot(p,tg,t,o={}){
  ball.vel.copy(v);ball.live=true;ball.held=false;ball.lastTeam=p.team;ball.bounces=0;ball.serve=!!o.serve;ball.box=o.box||null;
  S.lastHitAt=S.time;S.state='rally';startSwing(p,o.stroke||'forehand');const ground=S.plan?.hitter===p&&S.plan.mode==='ground';
  const reachSide=rside(p)*(o.stroke==='backhand'?-1:1);
- p.swing.wide=ground&&(o.stroke==='forehand'||o.stroke==='backhand')&&(S.plan.wide||(f.x-p.pos.x)*reachSide>regularForehandReach);
+ p.swing.wide=ground&&(o.stroke==='forehand'||o.stroke==='backhand')&&(f.x-p.pos.x)*reachSide>regularGroundstrokeReach;
  p.swing.regular=ground&&!p.swing.wide&&o.stroke==='forehand';
  p.swing.regularBackhand=ground&&!p.swing.wide&&o.stroke==='backhand';
  p.swing.volley=volley;p.swing.impact=f.clone();p.swing.serviceMotion=!!o.serve;sfx.hit(o.power||1.4);
@@ -1635,7 +1655,7 @@ const DIFF={easy:{err:.2,speed:5.6,volley:.45,leave:.75,aimX:3.2,deep:[6.5,9.5],
  hard:{err:.03,speed:7.6,volley:.85,leave:.98,aimX:5.2,deep:[8.5,11.4],pace:.97}};
 const lvl=p=>p.team===1?(DIFF[settings.diff]||DIFF.normal):DIFF.normal;
 // Lateral string-bed reach, measured from the player's court position.
-const regularForehandReach=1.10;
+const regularGroundstrokeReach=1.10;
 function needsWideStroke(p,pt,target,seconds,direction){
  const dx=target.x-p.pos.x,dz=target.z-p.pos.z;
  const distance=Math.hypot(dx,dz);
@@ -1643,11 +1663,7 @@ function needsWideStroke(p,pt,target,seconds,direction){
  const available=Math.max(0,seconds-.12)*Math.min(4.8,p.human?8:lvl(p).speed);
  const fraction=distance?Math.min(1,available/distance):1;
  const setX=p.pos.x+dx*fraction;
- const chase=dx*direction;
- // A running forehand keeps its extended stride even when the receiver has
- // enough flight time to reach the ball before the bounce.
- const runningWide=chase>=2.5&&pt.x*direction>=SW*.85;
- return runningWide||(pt.x-setX)*direction>regularForehandReach;
+ return (pt.x-setX)*direction>regularGroundstrokeReach;
 }
 function planReceive(){
  const team=1-ball.lastTeam,s=side(team),sim=simulate(),f=front(team),b=back(team);S.plan=null;
@@ -1674,8 +1690,7 @@ function planReceive(){
  b.target={x:clamp(tx,-7.5,7.5),z:s*clamp(Math.abs(pt.z),2,HL+4)};
  const reachSide=r*(stroke==='backhand'?-1:1);
  const wide=mode==='ground'&&needsWideStroke(b,pt,b.target,seconds,reachSide);
- if(wide)b.target.x=clamp(pt.x-reachSide*1.22,-7.5,7.5);
- else if(mode==='ground'&&b.mesh.actions?.PlantedForehand){
+ if(!wide&&mode==='ground'&&b.mesh.actions?.PlantedForehand){
   // Frame 46 places the strings 0.87 m in front of the planted player.
   b.target.z=s*clamp(Math.abs(pt.z)+.87,2,HL+4);
  }
@@ -1698,9 +1713,9 @@ function strikeServe(power,aim,fast=false){
  const q=1-Math.min(1,Math.abs(ball.pos.y-S.apex)/.9),d=S.side==='deuce'?1:-1;
  const box={x0:d>0?-SW:0,x1:d>0?0:SW,z0:-SL,z1:0};
  const sd=.25+(1-q)*1.6;
- const tx=(box.x0+box.x1)/2+aim*(box.x1-box.x0)*.4+gauss()*sd,tz=-4.4-(power-1)*.9+gauss()*sd*.8;
- const flight=fast?.59:clamp(.95-.065*(power-1),.85,.95);
- shoot(you,{x:tx,z:tz},flight,{serve:true,box,stroke:'serve',power,noClear:q<.25&&Math.random()<.5});
+ const tx=(box.x0+box.x1)/2+aim*(box.x1-box.x0)*.4+gauss()*sd,tz=fast?-5.85+gauss()*.13:-4.4-(power-1)*.9+gauss()*sd*.8;
+ const flight=fast?.37:clamp(.95-.065*(power-1),.85,.95);
+ shoot(you,{x:tx,z:tz},flight,{serve:true,fast,box,stroke:'serve',power,noClear:q<.25&&Math.random()<.5});
  feedback(fast?'Fast serve!':q>.8?'Great serve!':q<.4?'Mistimed':'');setHint('');
 }
 const CAM_LAG=.12; // seconds: the camera + pose tracker report a swing about this late, so judge it against where the ball was then
@@ -1861,6 +1876,23 @@ for(let i=0;i<5;i++){
 function startDivePuff(foot,direction){
  puffOrigin.position.set(foot.x,.09,foot.z);puffState.position.set(0,direction,0);
 }
+// Record both ends with the ball so a replay can reconstruct the streak.
+const streakTail=new THREE.Object3D(),streakTip=new THREE.Object3D();
+const streak=new THREE.Mesh(new THREE.ConeGeometry(1,1,12),new THREE.ShaderMaterial({
+ transparent:true,depthWrite:false,
+ vertexShader:'varying float along;void main(){along=clamp(position.y+.5,0.,1.);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+ fragmentShader:'varying float along;void main(){gl_FragColor=vec4(mix(vec3(1.,.94,.68),vec3(1.,1.,1.),along),.8*(1.-along));}'
+}));
+scene.add(streak);
+const streakAxis=new THREE.Vector3(),streakUp=new THREE.Vector3(0,1,0);
+function drawServeStreak(){
+ const length=streakAxis.subVectors(streakTail.position,streakTip.position).length();
+ streak.visible=length>.01;
+ if(!streak.visible)return;
+ streak.position.copy(streakTip.position).lerp(streakTail.position,.5);
+ streak.quaternion.setFromUnitVectors(streakUp,streakAxis.normalize());
+ streak.scale.set(.078,length,.078);
+}
 function drawDivePuff(){
  const u=clamp(puffState.position.x/.32,0,1);
  puffCloud.visible=u<1;
@@ -1896,6 +1928,9 @@ function animate(dt,t){
   if(p.tossT>0){p.tossT-=dt;m.off.rotation.z=-h*2.7;m.off.rotation.x=-.2}
   else{m.off.rotation.z=lerp(m.off.rotation.z,twoHand?-h*.5:h*.25,.2);m.off.rotation.x=lerp(m.off.rotation.x,twoHand?-1.37:-.2,.2)} // two-handed: other hand reaches the racket throat
  }
+ streakTip.position.copy(ball.pos);streakTail.position.copy(ball.pos);
+ if(ball.fastServe&&ball.live&&ball.bounces===0&&historyCount>0)streakTail.position.copy(ballAt(.065));
+ drawServeStreak();
  ballM.position.copy(ball.pos);ballSh.position.set(ball.pos.x,.012,ball.pos.z);const sc=clamp(1.2-ball.pos.y*.15,.5,1.2);ballSh.scale.set(sc,sc,1);
  const follow=1-Math.exp(-3.1*dt);
  const cx=lerp(camera.position.x,you.pos.x*.94,follow);
@@ -1920,7 +1955,7 @@ function animate(dt,t){
 const Replay={HZ:30,SEC:5,SLOW:.65,on:false,buf:[],n:0,head:0,acc:0,nodes:[],keys:[],t:0,len:0,next:null,live:null,cam:new THREE.Vector3(),look:new THREE.Vector3(),
  qa:new THREE.Quaternion(),qb:new THREE.Quaternion(),
  sync(){const ks=players.map(p=>p.mesh&&p.mesh.g);if(this.nodes.length&&ks.every((k,i)=>k===this.keys[i]))return;
-  this.keys=ks;this.nodes=[ballM,ballSh,puffOrigin,puffState];players.forEach(p=>p.mesh.g.traverse(o=>this.nodes.push(o)));
+  this.keys=ks;this.nodes=[ballM,ballSh,puffOrigin,puffState,streakTip,streakTail];players.forEach(p=>p.mesh.g.traverse(o=>this.nodes.push(o)));
   this.times=new Float64Array(this.HZ*this.SEC);this.buf=Array.from({length:this.HZ*this.SEC},()=>new Float32Array(this.nodes.length*7));this.live=new Float32Array(this.nodes.length*7);this.clear()},
  clear(){this.n=0;this.head=0;this.acc=0},
  snap(a){this.nodes.forEach((o,j)=>{o.position.toArray(a,j*7);o.quaternion.toArray(a,j*7+3)});return a},
@@ -1940,7 +1975,7 @@ const Replay={HZ:30,SEC:5,SLOW:.65,on:false,buf:[],n:0,head:0,acc:0,nodes:[],key
  apply(f){const i=Math.min(Math.floor(f),this.n-1),k=f-i,a=this.at(i),b=this.at(Math.min(i+1,this.n-1));
   this.nodes.forEach((o,j)=>{const q=j*7;o.position.set(lerp(a[q],b[q],k),lerp(a[q+1],b[q+1],k),lerp(a[q+2],b[q+2],k));
    o.quaternion.copy(this.qa.fromArray(a,q+3).slerp(this.qb.fromArray(b,q+3),k))});
-  drawDivePuff();
+  drawDivePuff();drawServeStreak();
   const sc=clamp(1.2-ballM.position.y*.15,.5,1.2);ballSh.scale.set(sc,sc,1)},
  play(next){this.sync();
   if(this.n<this.HZ){later(1.8,next);return} // under 1 s recorded (e.g. models just loaded): no replay
