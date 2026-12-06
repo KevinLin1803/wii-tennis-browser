@@ -1221,6 +1221,26 @@ async function installVenue(){
  turf.rotation.x=-Math.PI/2;turf.position.y=.005;scene.add(turf);
  fallbackVenue.forEach(n=>n.visible=false);
  courtNet.visible=true;
+ try{
+  const archiveNet=await importedAsset('net');
+  const net=new THREE.Group();
+  archiveNet.traverse(part=>{
+   if(!part.isMesh||part.material.name==='tns_S_net')return;
+   const geometry=part.geometry.clone(),pos=geometry.attributes.position;
+   // Level the archived tape against the same plane used by the collision test.
+   for(let i=0;i<pos.count;i++){
+    const across=Math.min(1,Math.abs(pos.getZ(i))/.6395);
+    const top=.091+.016*across;
+    pos.setY(i,pos.getY(i)*(netHeight()/10)/top);
+   }
+   geometry.computeBoundingSphere();
+   const material=part.material;material.skinning=false;
+   if(material.map)material.map.anisotropy=renderer.capabilities.getMaxAnisotropy();
+   if(material.name==='tns_net_a'){material.alphaTest=.02;material.transparent=true;material.depthWrite=false}
+   net.add(new THREE.Mesh(geometry,material));
+  });
+  net.scale.setScalar(10);net.rotation.y=Math.PI/2;scene.add(net);courtNet.visible=false;
+ }catch(error){console.warn('Using the generated tennis net',error)}
  {
   const asset=court;
   let wallMaterial;

@@ -189,3 +189,11 @@ Usage start 30.0%, reserve 1.0%. Compared A 00:44.48 and 00:52.71 and B 00:21–
 Accept. The complete racket and outgoing ball are visible in both after frames. Timing feedback still appears at the lower left and is announced as a status. The recorded match ended 4–0 without errors.
 [Comparison](evidence/overnight/08-hit-feedback/sheet.jpg) · [Key moments](evidence/overnight/08-hit-feedback/playthrough.jpg) · [Full game](evidence/overnight/08-hit-feedback/full-game.mp4).
 Usage 30.0% → 30.0% (cost 0.0%). Pre-recording gate 30.0%.
+
+## Pass 09 – Net tape, mesh and end panels
+
+Usage start 30.0%, reserve 0.0%. A 00:44.48, 00:52.71 and 00:59.56 show broad light tape, visible mesh and decorated ends. Our hit and replay frames show a thin dark grate with plain green end panels. Compare the bundled net materials on a level top, keeping the same collision height.
+
+Accept. In replay the light centre strap and decorated end panels are now readable, including on the far post. The top is level and meets the same gameplay collision height as the generated net. The 4–0 recording includes all four replays without errors.
+[Comparison](evidence/overnight/09-net/sheet.jpg) · [Key moments](evidence/overnight/09-net/playthrough.jpg) · [Full game](evidence/overnight/09-net/full-game.mp4).
+Usage 30.0% → 30.0% (cost 0.0%). Pre-recording gate 30.0%.
