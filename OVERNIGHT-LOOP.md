@@ -267,3 +267,14 @@ Three visible differences remain particularly clear:
 3. A 00:44.48 and 00:59.56. The original front row reads as individual faces and shirts against an open stand. Repeated heads and roof supports still dominate ours, particularly at the side angle.
 
 The last accepted game-code commit is c50a1e2. All commits are local.
+
+## Animation, faces and serve follow-up — 6 December
+
+The final 60 fps keyboard match reached game won at 5–3 after deuce, with eight replays, 10,362 frames and no captured runtime errors. [Full game](evidence/overnight/volley-faces-dives-serves/final-game.mp4) · [Key moments](evidence/overnight/volley-faces-dives-serves/final-game.jpg).
+
+- Pip, A 00:54–00:56. At 52.05 s in the existing seeded match, the prior volley still owned the wrist until the next hit. The accepted Blender-weighted transition leads into the next predicted intercept. The world-space string centre moved 0.045 m across contact versus 0.648 m before. The original and repaired 4–1 matches have identical shot and score timelines. An initial blend still moved 0.45 m during preparation and was revised before committing. [Wii, game and Blender comparison](evidence/overnight/volley-faces-dives-serves/volley/volley-comparison.mp4).
+- Faces, A 00:43 and 00:59.56. Two accepted passes differentiate eyes, brows and expressions, then add Pip's glasses and Tess's lip colour. The menu score portraits were rendered from the same posed heads. [Portrait comparison](evidence/overnight/volley-faces-dives-serves/faces/final.jpg).
+- Wide shots, A 02:34.88–02:37.01. Backhand and forehand use mirrored reaching, airborne extension and landing with the same dominant hand. The full-game check naturally produced five wide forehands and one wide backhand, each with one landing puff. A render with the effect disabled confirmed that the puff was visible on court. [Both wings, front and back](evidence/overnight/volley-faces-dives-serves/dives/front-back.mp4) · [Landing detail](evidence/overnight/volley-faces-dives-serves/dives/landing.jpg).
+- Fast serves, C 00:17.69–00:18.79. The game grades the swing input within 50 ms of the apex. Four apex serves averaged 29.27 m/s horizontally, compared with 19.06 m/s for four early serves at the same input power. [Contact-aligned comparison](evidence/overnight/volley-faces-dives-serves/serves/comparison.mp4).
+
+Stopped after verifying the requested changes together. Weekly usage went from 32% to 34%. The first fast-serve preflight used reserve 0 before the preceding pass's one-point cost was carried over. The corrected reserve-1 check passed before recording. All changes are local. Keyboard replay cannot establish physical webcam latency. Source footage does not establish the exact apex tolerance, a matching wide backhand was inferred by mirroring the forehand, and individual face choices are adaptations.
