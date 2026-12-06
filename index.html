@@ -494,6 +494,18 @@ const miiFaces={
  Rook:{eye:1.28,height:.72,brow:.24,mouth:1.22,smile:-.009},
  Tess:{eye:1.12,height:1.10,brow:-.16,mouth:.94,smile:.015}
 };
+function addMiiGlasses(model){
+ const head=model.getObjectByName('Head'),sk=head.skeleton,joint=head.geometry.attributes.skinIndex.getX(0);
+ const frames=new THREE.Group(),ink=new THREE.MeshLambertMaterial({color:0x47342c});
+ frames.applyMatrix4(sk.boneInverses[joint]);sk.bones[joint].add(frames);
+ for(const side of [-1,1]){
+  const rim=new THREE.Mesh(new THREE.TorusGeometry(.066,.007,7,24),ink);
+  rim.scale.set(1.14,.73,1);rim.rotation.y=side*.25;
+  rim.position.set(side*.092,1.459,.259);frames.add(rim);
+ }
+ const bridge=new THREE.Mesh(new THREE.BoxGeometry(.046,.010,.011),ink);
+ bridge.position.set(0,1.47,.274);frames.add(bridge);
+}
 function shapeMiiFace(mesh,profile){
  const brow=mesh.name.startsWith('Eyebrow'),eye=!brow&&mesh.name.startsWith('Eye'),mouth=mesh.name==='Mouth';
  if(!brow&&!eye&&!mouth)return;
@@ -517,7 +529,14 @@ function buildTennisPlayer(o,tpl){
   if(colour!==undefined){n.material=n.material.clone();n.material.color.setHex(colour)}
  });
  if(settings.theme==='monkey') addMonkeyAppearance(model,o);
- else model.traverse(n=>{if(n.isMesh)shapeMiiFace(n,miiFaces[o.name])});
+ else{
+  model.traverse(n=>{
+   if(!n.isMesh)return;
+   shapeMiiFace(n,miiFaces[o.name]);
+   if(n.name==='Mouth'&&o.name==='Tess'){n.material=n.material.clone();n.material.color.setHex(0x9a493f)}
+  });
+  if(o.name==='Pip')addMiiGlasses(model);
+ }
  const grip=model.getObjectByName('Racket_grip');
  const handIndex=grip.geometry.attributes.skinIndex.getX(0);
  const handBone=grip.skeleton.bones[handIndex];
