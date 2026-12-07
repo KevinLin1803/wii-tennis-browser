@@ -905,6 +905,21 @@ function keepGripInReach(m){
  m.g.position.x+=dx*excess;m.g.position.z+=dz*excess;
  m.g.updateMatrixWorld(true);hand.position.copy(parent.worldToLocal(grip));
 }
+function lowestSole(m){
+  if(!m.soleProbes)m.soleProbes=['Tennis_shoeL','Tennis_shoeR'].map(name=>{
+   const shoe=m.model.getObjectByName(name),a=shoe.geometry.attributes,idx=a.skinIndex.getX(0);
+   const points=[];
+   for(let i=0;i<a.position.count;i++)points.push(new THREE.Vector3().fromBufferAttribute(a.position,i).applyMatrix4(shoe.bindMatrix).applyMatrix4(shoe.skeleton.boneInverses[idx]));
+   return {points,bone:shoe.skeleton.bones[idx]};
+  });
+  m.g.updateMatrixWorld(true);
+  let low=Infinity;
+  for(const probe of m.soleProbes){
+   const e=probe.bone.matrixWorld.elements;
+   for(const v of probe.points)low=Math.min(low,e[1]*v.x+e[5]*v.y+e[9]*v.z+e[13]);
+  }
+  return low;
+}
 function rallyPose(curve,frame){
  const f=clamp(frame,0,curve.length-1),i=Math.floor(f);
  const a=curve[i],b=curve[Math.min(i+1,curve.length-1)];
@@ -990,7 +1005,7 @@ function animateTennis(p,dt){
   const duration=m.action.getClip().duration;
   m.action.time=Math.min(duration,contactFrameTime+phase);
   m.mixer.update(dt);
-  const [coil,bend,,bank,kick]=rallyPose(rallyMotion.stroke,33+phase*60);
+  const [coil,bend,,bank,kick,recovery]=rallyPose(rallyMotion.stroke,33+phase*60);
   const torso=m.trunk ||= m.model.getObjectByName('torso');
   m.trunkRest=torso.quaternion.clone();
   rotateInWorld(torso,new THREE.Vector3(0,1,0),coil*(backhand?-1:1)*p.hand);
@@ -1003,7 +1018,7 @@ function animateTennis(p,dt){
     if(bone.name.startsWith('thigh')){
      const free=bone.name===(backhand?'thighL':'thighR');
      const outward=side(p.team)*p.hand*(backhand?-1:1);
-     rotateInWorld(bone,new THREE.Vector3(0,0,1),outward*kick*(free?1:-.59));
+     rotateInWorld(bone,new THREE.Vector3(0,0,1),outward*(free?kick:recovery));
     }
    }
   }
@@ -1032,6 +1047,11 @@ function animateTennis(p,dt){
   if(m.serveLegs&&gait.weight>.015){
    const walking=regularPrep?ease(clamp((groundTime-.15)/.25,0,1)):ease(clamp((phase-.38)/.24,0,1));
    applyCourtFootwork(p,gait,walking*gait.weight);
+  }
+  if(!regularPrep&&phase>.08&&phase<.48){
+   // Bring the support shoe down from the hop before the other leg gathers.
+   const plant=ease(clamp((phase-.08)/.12,0,1))*(1-ease(clamp((phase-.36)/.12,0,1)));
+   m.g.position.y-=Math.max(0,lowestSole(m))*plant;
   }
   keepGripInReach(m);
   clearMonkeyGrip(m,sw,dt);
@@ -1522,18 +1542,7 @@ function animateTennis(p,dt){
  // Rigid shoes follow their ankle bones. Raise the stance only by the lowest
  // rendered vertex's penetration, before solving racket/ball contact.
  if(tossing||landing||sw?.serviceMotion||sw?.type==='forehand'){
-  if(!m.soleProbes)m.soleProbes=['Tennis_shoeL','Tennis_shoeR'].map(name=>{
-   const shoe=m.model.getObjectByName(name),a=shoe.geometry.attributes,idx=a.skinIndex.getX(0);
-   const points=[];
-   for(let i=0;i<a.position.count;i++)points.push(new THREE.Vector3().fromBufferAttribute(a.position,i).applyMatrix4(shoe.bindMatrix).applyMatrix4(shoe.skeleton.boneInverses[idx]));
-   return {points,bone:shoe.skeleton.bones[idx]};
-  });
-  m.g.updateMatrixWorld(true);
-  let low=0;
-  for(const probe of m.soleProbes){
-   const e=probe.bone.matrixWorld.elements;
-   for(const v of probe.points)low=Math.min(low,e[1]*v.x+e[5]*v.y+e[9]*v.z+e[13]);
-  }
+  const low=Math.min(0,lowestSole(m));
   m.g.position.y-=low;
  }
  if(sw?.impact && !sw.followPath && !repeatVolley){

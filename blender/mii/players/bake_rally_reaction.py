@@ -41,6 +41,19 @@ for name, keys in poses.items():
             bone.keyframe_insert('rotation_quaternion',frame=frame,group=bone_name)
         rig.location.z=origin.z+lift
         rig.keyframe_insert('location',frame=frame)
+    if name=='stroke':
+        support=rig.pose.bones['thigh.L']
+        lateral=support.bone.matrix_local.to_quaternion().inverted() @ Vector((0,-1,0))
+        # The opposite leg opens for the first recovery step, then gathers.
+        support_keys={**{f:-.59*v for f,v in free_hip_keys.items()},
+                      48:-23,53:-40,59:-49,64:-34,71:6,78:0}
+        source={}
+        for f in sorted(support_keys):
+            scene.frame_set(f)
+            source[f]=support.rotation_quaternion.copy()
+        for f,angle in sorted(support_keys.items()):
+            support.rotation_quaternion=Quaternion(lateral,math.radians(angle)) @ source[f]
+            support.keyframe_insert('rotation_quaternion',frame=f,group=support.name)
     action=rig.animation_data.action
     action.name='Rally '+name
     action.use_fake_user=True
@@ -61,7 +74,11 @@ for name, keys in poses.items():
         axis=hip.bone.matrix_local.to_quaternion().inverted() @ Vector((0,-1,0))
         q=hip.rotation_quaternion
         kick=2*math.atan2(Vector((q.x,q.y,q.z)).dot(axis),q.w)
-        samples.append([round(v,6) for v in (angles[0],-angles[1],rig.location.z-origin.z,bank,kick)])
+        support=rig.pose.bones['thigh.L']
+        lateral=support.bone.matrix_local.to_quaternion().inverted() @ Vector((0,-1,0))
+        q=support.rotation_quaternion
+        recovery=2*math.atan2(Vector((q.x,q.y,q.z)).dot(lateral),q.w)
+        samples.append([round(v,6) for v in (angles[0],-angles[1],rig.location.z-origin.z,bank,kick,recovery)])
     data[name]=samples
     rig.location=origin
 output.write_text('const rallyMotion = '+json.dumps(data,separators=(',',':'))+';\n')
