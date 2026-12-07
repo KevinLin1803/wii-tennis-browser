@@ -941,6 +941,7 @@ function animateTennis(p,dt){
   m.strokeFeetActive=false;
  }
  for(const f of gait.feet)f.shoe.quaternion.copy(f.base);
+ if(m.serveSole){m.serveSole.bone.quaternion.copy(m.serveSole.rest);m.serveSole=null}
  if(m.handRest)m.handBone.position.copy(m.handRest);
  if(m.trailRest)m.trailLeg.position.copy(m.trailRest);
  if(m.serveLegs)for(const joint of m.serveLegs)joint.bone.quaternion.copy(joint.base);
@@ -1583,6 +1584,21 @@ function animateTennis(p,dt){
   const shoe=m.model.getObjectByName('shoeR');
   placeCourtAnkle(m.serveLegs[0].bone,m.serveLegs[1].bone,shoe,target,new THREE.Vector3(.07*p.hand,0,-1),weight);
  }
+ if(settings.theme==='mii'&&sw?.serviceMotion){
+  // Level the lead sole on the way down so it meets the court toe first at a
+  // shallow angle and is flat four frames later.
+  const level=ease(clamp((age-.33)/.20,0,1))*(1-ease(clamp((age-.60)/.08,0,1)));
+  if(level>.001){
+   m.g.updateMatrixWorld(true);
+   const sk=m.model.getObjectByName('Head').skeleton;
+   const sole=new THREE.Vector3(0,1,0).transformDirection(sk.boneInverses[sk.bones.indexOf(frontShoe)]).transformDirection(frontShoe.matrixWorld);
+   const axis=sole.clone().cross(new THREE.Vector3(0,1,0));
+   if(axis.lengthSq()>1e-8){
+    m.serveSole={bone:frontShoe,rest:frontShoe.quaternion.clone()};
+    rotateInWorld(frontShoe,axis.normalize(),level*Math.acos(clamp(sole.y,-1,1)));
+   }
+  }
+ }
  // Rigid shoes follow their ankle bones. Raise the stance only by the lowest
  // rendered vertex's penetration, before solving racket/ball contact.
  if(tossing||landing||sw?.serviceMotion||sw?.type==='forehand'){
@@ -1680,6 +1696,12 @@ function animateTennis(p,dt){
     placeCourtAnkle(m.serveLegs[2*i].bone,m.serveLegs[2*i+1].bone,shoes[i],dst,pole,weight);
    }
   }
+ }
+ if(settings.theme==='mii'&&sw?.serviceMotion&&sw.t>.33){
+  // Later footwork can move the shoes after the first ground check, so keep
+  // both rendered soles on or above the court through the serve landing.
+  m.g.position.y-=Math.min(0,lowestSole(m));
+  m.g.updateMatrixWorld(true);
  }
  if(sw?.wide&&!sw.puffed&&sw.t>=.18){
   const left=m.model.getObjectByName('shoeL').getWorldPosition(new THREE.Vector3());
