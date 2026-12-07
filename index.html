@@ -970,6 +970,11 @@ function animateTennis(p,dt){
  const untilContact=approaching?(p===rallyPlayer()&&ball.pos.z-p.pos.z<.9?Math.max(0,estimatedContact):estimatedContact):Infinity;
  const netIncoming=p.role==='front'&&plan?.hitter===p&&plan.mode==='volley'&&ball.live&&ball.lastTeam!==p.team&&ball.bounces===0&&Math.abs(ball.vel.z)>.01;
  const netTime=netIncoming?(arrival??(plan.pt.z-ball.pos.z)/ball.vel.z):Infinity;
+ // The arrival estimate can skip ahead by more than a frame near contact.
+ // Footwork releases follow this clock, which advances at most one frame per frame.
+ let netClock=netTime;
+ if(Number.isFinite(netTime)&&m.netClock!=null)netClock=Math.max(netTime,m.netClock-dt);
+ m.netClock=Number.isFinite(netTime)?netClock:null;
  // Net partners follow the ball across their shoulder while waiting. As a
  // volley approaches, hand orientation and foot placement return to the clip.
  const watchNet=settings.theme==='mii'&&p.role==='front'&&!sw&&
@@ -1655,10 +1660,11 @@ function animateTennis(p,dt){
  }
  if(widePrep||sw?.wide)keepGripInReach(m);
  // Give both feet to the volley as the player gathers, including mid-turn.
- const pivotBlend=sw?.volley?swingBlend:netPrep?incomingBlend:1;
+ // A volley from a standstill releases its planted turn over the final 15 frames.
+ const pivotBlend=sw?.volley?swingBlend:netPrep?ease(clamp(netClock/.25,0,1)):1;
  applyCourtFootwork(p,gait,gaitWeight,pivotBlend);
  if(netPrep&&!sw&&netTime<.35){
-  const [width,heel,blend]=rallyPose(rallyMotion.volleyStep,21-netTime*60);
+  const [width,heel,blend]=rallyPose(rallyMotion.volleyStep,21-netClock*60);
   const weight=blend*ease(clamp((gait.speed-.12)/.95,0,1));
   if(weight>.001){
    const shoes=[m.model.getObjectByName('shoeR'),m.model.getObjectByName('shoeL')];

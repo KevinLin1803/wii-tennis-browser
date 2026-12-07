@@ -150,8 +150,9 @@ step=bpy.data.objects.new('Traveling volley step',None)
 scene.collection.objects.link(step)
 step.empty_display_size=.08
 step_keys=[(0,.28,0,0),(4,.47,.07,.68),(8,.64,.12,1),
-           (11,.65,.13,1),(14,.56,.09,1),(17,.17,.025,1),
-           (18,.14,.016,.9),(20,.19,.008,.55),(21,.20,0,0)]
+           (11,.65,.13,1),(12,.64,.125,1),(13,.58,.11,1),(14,.50,.09,1),
+           (15,.40,.07,1),(16,.29,.045,1),(17,.18,.025,1),
+           (18,.15,.016,.47),(19,.16,.011,.33),(20,.18,.006,.15),(21,.20,0,0)]
 for f,width,height,weight in step_keys:
     step.location=(width,weight,height)
     step.keyframe_insert('location',frame=f)
