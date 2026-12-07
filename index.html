@@ -798,7 +798,9 @@ function aimCourtJoint(bone,end,worldPoint,blend){
  bone.updateWorldMatrix(false,true);
 }
 function applyCourtFootwork(p,g,weight){
- if(g.pivot)weight=1;
+ // A traveling turn keeps its stance foot planted on the court.
+ const pivotWeight=g.pivot?1-ease(clamp((g.speed-.12)/.65,0,1)):0;
+ weight=Math.max(weight,pivotWeight);
  if(weight<.015){g.feet.forEach(f=>f.planted=false);return}
  const m=p.mesh,dir=g.direction;
  m.g.updateMatrixWorld(true);
@@ -834,12 +836,13 @@ function applyCourtFootwork(p,g,weight){
    ankle=neutral.addScaledVector(dir,-step*.5-u*(1-support)*g.cycle+swing*g.cycle);
    ankle.y+=Math.sin(Math.PI*u)**1.35*lerp(.07,.18,clamp(g.speed/4,0,1));
   }
-  if(g.pivot){
+  if(pivotWeight>0){
    const step=g.pivot,leading=(i===0)===(step.delta>0);
    const progress=clamp(step.t*2-(leading?0:1),0,1);
    const angle=step.from+step.delta*ease(progress);
-   ankle.set(p.pos.x+lateral*Math.cos(angle),foot.sole+.10*Math.sin(Math.PI*progress),
+   const pivotAnkle=new THREE.Vector3(p.pos.x+lateral*Math.cos(angle),foot.sole+.10*Math.sin(Math.PI*progress),
     p.pos.z-lateral*Math.sin(angle));
+   ankle.lerp(pivotAnkle,pivotWeight);
   }
   foot.planted=stance;
   const hip=thigh.getWorldPosition(new THREE.Vector3()),knee=shin.getWorldPosition(new THREE.Vector3());

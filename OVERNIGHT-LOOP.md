@@ -436,3 +436,7 @@ Weekly usage 88% to 89%. Accept. At 24 frames after contact the shoulder tilt he
 ## Pass 39 – Ankle roll on both wings
 
 Weekly gauge read 89% at both ends of this pass. Accept. At +16 to +20 frames the support shoe lands with a level lower edge. Pass 38 still showed the shoe rolling onto its outside edge. The independent review found the free shoe remained visibly lifted and the mirror held at the backhand. The full game and all four replays passed. [Both wings](evidence/overnight/39-sole/both-wings.mp4).
+
+## Pass 40 – Plant the support foot through traveling turns
+
+Weekly usage 89% to 90%. Accept. The independent reviewer measured median near-ground shoe drift of 55.1 cm before and 1.55 cm after, over 84 and 74 traveling pivot stance intervals in 2,000 gameplay frames. The 90th percentile fell from 69 to 8 cm. Ordinary running stance measurements matched the prior version. The seeded 4–0 match again retained all 78 contacts and four replays. [Pip's traveling turn, previous above and updated below](evidence/overnight/40-turn/pivot.mp4).
