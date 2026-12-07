@@ -1768,8 +1768,13 @@ async function installVenue(){
   const asset=court;
   // Low-frequency illumination measured in venue space. The UV tiles follow the
   // existing wall, sill, pit and seating geometry through all camera angles.
-  const venueLight=await new THREE.TextureLoader().loadAsync('models/venue-light.png').catch(()=>null);
-  if(venueLight){venueLight.flipY=false;venueLight.generateMipmaps=false;venueLight.minFilter=THREE.LinearFilter;}
+  const loadLighting=path=>new THREE.TextureLoader().loadAsync(path).catch(()=>null);
+  const [venueLight,galleryFinish]=await Promise.all([
+   loadLighting('models/venue-light.png'),loadLighting('models/gallery-finish.png')
+  ]);
+  for(const map of [venueLight,galleryFinish]){
+   if(map){map.flipY=false;map.generateMipmaps=false;map.minFilter=THREE.LinearFilter;}
+  }
   const lightSlots={tns_WALL_a9:1,tns_logo_d:1,tns_WALL_a3x:1,tns_window_a:2,tns_WALL_d1:3,tns_SHIBA_a:4,tns_gallery_a:5,tns_tree_b1:17,tns_tree_c1:18,tns_tree_a3:19};
   let wallMaterial;
   asset.traverse(n=>{if(n.isMesh && n.material.name==='tns_WALL_a9')wallMaterial=n.material});
@@ -1922,8 +1927,9 @@ async function installVenue(){
      previous.call(this,shader,render);
      if(!shader.vertexShader.includes('attribute vec3 venueLightPosition;'))shader.vertexShader='attribute vec3 venueLightPosition;\n'+shader.vertexShader;
      shader.uniforms.venueLight={value:venueLight};
-     shader.vertexShader='varying vec3 litPos; varying vec3 litNormal;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n litPos=venueLightPosition;litNormal=normal;');
-     shader.fragmentShader=`varying vec3 litPos; varying vec3 litNormal; uniform sampler2D venueLight;
+     shader.uniforms.galleryFinish={value:galleryFinish};
+     shader.vertexShader='varying vec3 litPos; varying vec3 litNormal; varying float galleryViewElevation;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n litPos=venueLightPosition;litNormal=normal;galleryViewElevation=dot(normalize(-(modelViewMatrix*vec4(position,1.)).xyz),normalize(mat3(viewMatrix)*vec3(0.,1.,0.)));');
+     shader.fragmentShader=`varying vec3 litPos; varying vec3 litNormal; varying float galleryViewElevation; uniform sampler2D venueLight; uniform sampler2D galleryFinish;
      vec3 venueLightCoords(vec3 p,vec3 n,float materialID){
  float az=abs(p.z), ax=abs(p.x), side=step(0.,p.z);
  vec2 uv=vec2((p.x+2.)*.25,p.y/.28);
@@ -1961,6 +1967,31 @@ async function installVenue(){
                              texture2D(venueLight,vec2(c.g,row)).g,
                              texture2D(venueLight,vec2(c.b,row)).b);
       }
+      // The facade panes and painted gallery have distinct shaded and sunlit finish.
+      if(${galleryFinish?'true':'false'}&&((loc.z>=3.&&loc.z<=4.)||(loc.z>=11.&&loc.z<=14.))){
+       float tile=loc.z<=4.?loc.z-3.:loc.z-9.;
+       vec2 sheet=(vec2(mod(tile,3.)*256.,floor(tile/3.)*96.)+vec2(.5)+loc.xy*vec2(255.,95.))/vec2(768.,384.);
+       float sun=clamp((dot(gl_FragColor.rgb,vec3(.299,.587,.114))*255.-45.)/105.,0.,1.);
+       vec3 finish=mix(texture2D(galleryFinish,sheet).rgb,texture2D(galleryFinish,sheet+vec2(0.,.5)).rgb,sun);
+       gl_FragColor.rgb+=finish-vec3(128./255.);
+      }
+      // The left gallery shades the turf twice, at the low railing and at its rear plinth.
+      float pitDepth=-litPos.z;
+      if(loc.z==9.){
+       float nearRail=smoothstep(.995,1.045,pitDepth)*(1.-smoothstep(1.067,1.106,pitDepth));
+       float backShade=smoothstep(1.112,1.168,pitDepth);
+       // A grazing view catches the brighter tips of the grass above the shadow.
+       float topLight=smoothstep(.40,.70,galleryViewElevation);
+       gl_FragColor.rgb-=topLight*(nearRail*vec3(8.,8.,5.)+backShade*vec3(22.,22.,15.))/255.;
+      }
+      // The sunlit walkway is warm ivory, with an ochre edge beneath the box columns.
+      if(loc.z==15.&&litNormal.y>.72&&pitDepth<1.25){
+       float lightness=255.*dot(gl_FragColor.rgb,vec3(.299,.587,.114));
+       float ochre=clamp((214.-lightness)/58.,0.,1.);
+       float ivory=clamp((lightness-207.)/37.,0.,1.);
+       gl_FragColor.rgb+=(ochre*vec3(-5.,1.,-67.)+(1.-ochre-ivory)*vec3(6.,6.,-9.)+
+                         ivory*vec3(-13.,-16.,0.))/255.;
+      }
       #include <dithering_fragment>
      `);
     };
@@ -1989,7 +2020,7 @@ async function installVenue(){
  const seats=[];
  // These positions are the head centres along the archived front rails. The two
  // stands have different gaps and small groups in the opening baseline view.
- const leftSeats=[-15.0,-12.9,-4.82,-3.13,-1.94,-.62,.95,2.05,4.8,7.8,10.8,12.5,15.7];
+ const leftSeats=[-14.12,-11.85,-4.82,-3.13,-1.94,-.62,.95,2.05,4.8,7.8,10.8,12.5,15.7];
  const rightSeats=[-14.1,-11.4,-8.3,-3.6,.25,2.25,3.12,5.02,6.27,6.94,12.7,15.35];
  for(const [side,row] of [[-1,leftSeats],[1,rightSeats]])
   for(const z of row)seats.push([(side<0?-9.8:9.91),side<0 ? .72 : .91,z+(side<0?.53:0)]);
@@ -2078,26 +2109,32 @@ async function installVenue(){
  // At gallery distance each entire head covers only a few pixels. Sample two
  // neighboring views of a lit character turntable as the replay camera moves.
  try{
-  const atlas=await new THREE.TextureLoader().loadAsync('models/mii/gallery-spectators.webp');
+  const atlas=await new THREE.TextureLoader().loadAsync('models/mii/gallery-spectators.webp?v=seated35');
   const geo=new THREE.PlaneGeometry(.625,.545);
   // Each front-row guest has eight azimuths with independently shaded hair and skin.
   const styles=Float32Array.from(seats,(_,i)=>i);
   geo.setAttribute('portraitRow',new THREE.InstancedBufferAttribute(styles,1));
+  const trackedSeats=seats.slice(0,3).map(([x,,z],i)=>({
+   x,z,rest:Math.atan2(-x,16.-.47*z+.65*((i%3)-1)),speed:0,rate:11.5+1.8*Math.sin(i*1.37)
+  }));
+  const yaw=new THREE.InstancedBufferAttribute(Float32Array.from(seats,(_,i)=>trackedSeats[i]?.rest||0),1);
+  yaw.setUsage(THREE.DynamicDrawUsage);geo.setAttribute('gazeYaw',yaw);
   const material=new THREE.ShaderMaterial({
    uniforms:{portraits:{value:atlas},attention:{value:new THREE.Vector3()}},
    vertexShader:`
-    attribute float portraitRow; uniform vec3 attention;
+    attribute float portraitRow; attribute float gazeYaw; uniform vec3 attention;
     varying vec2 cellUV;varying float viewIndex;varying float row;
     void main(){
      vec3 origin=instanceMatrix[3].xyz;
      vec3 sight=cameraPosition-origin;
      vec2 rest=normalize(instanceMatrix[2].xz);
      vec2 gaze=normalize(mix(rest,normalize(attention.xy-origin.xz),attention.z));
+     if(portraitRow<3.)gaze=vec2(sin(gazeYaw),cos(gazeYaw));
      float yaw=atan(dot(sight.xz,vec2(gaze.y,-gaze.x)),dot(sight.xz,gaze));
      viewIndex=mod(yaw*1.273239545,8.);
      row=portraitRow;cellUV=uv;
      vec4 eye=modelViewMatrix*vec4(origin,1.);
-     eye.xy+=position.xy;
+     eye.xy+=position.xy*(portraitRow==1.?vec2(1.18,.92):vec2(1.));
      eye.z+=.15; // Position the portrait at the face surface, ahead of the neck.
      gl_Position=projectionMatrix*eye;
     }`,
@@ -2131,14 +2168,27 @@ async function installVenue(){
   let gazeTime=0;
   miiCrowdHeads.onBeforeRender=()=>{
    const now=S.time,dt=Math.min(.1,Math.max(0.,now-gazeTime));gazeTime=now;
-   const value=material.uniforms.attention.value;
-   const tracking=S.state==='rally'&&ball.live?1:0;
-   const follow=1.-Math.exp(-8.*dt);
-   // The audience turns together as the ball crosses the net. Spectators at
-   // the far corner still follow the stroke through the receiver's end.
+   if(dt<=0)return;
+   const tracking=S.state==='rally'&&ball.live;
+   const group=material.uniforms.attention.value,follow=1.-Math.exp(-8.*dt);
    const targetZ=36.*Math.tanh((ball.pos.z+.12*ball.vel.z)/5.);
-   value.x+=((ball.pos.x||0)-value.x)*follow;value.y+=(targetZ-value.y)*follow;
-   value.z+=(tracking-value.z)*follow;
+   group.x+=(ball.pos.x-group.x)*follow;group.y+=(targetZ-group.y)*follow;
+   group.z+=((tracking?1:0)-group.z)*follow;
+   for(let i=0;i<trackedSeats.length;i++){
+    const g=trackedSeats[i];
+    // Turn from this seat toward the ball. A short lead follows its flight,
+    // while angular velocity carries the head through a change of direction.
+    let target=g.rest;
+    if(tracking){
+     const dx=ball.pos.x+.075*ball.vel.x-g.x;
+     const dz=ball.pos.z+.075*ball.vel.z-g.z;
+     target=Math.atan2(dx,dz*(1.+.40*Math.min(1,Math.abs(dz)/10)));
+    }
+    const error=Math.atan2(Math.sin(yaw.getX(i)-target),Math.cos(yaw.getX(i)-target));
+    const rate=g.rate,decay=Math.exp(-rate*dt),travel=(g.speed+rate*error)*dt;
+    yaw.setX(i,target+(error+travel)*decay);g.speed=(g.speed-rate*travel)*decay;
+   }
+   yaw.needsUpdate=true;
   };
   scene.add(miiCrowdHeads);monkeyScenery.push(heads,hair);
  }catch(error){console.warn('Gallery portraits unavailable',error)}

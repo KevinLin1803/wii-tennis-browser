@@ -408,3 +408,15 @@ Weekly usage 75% → 77%, cost two points. CFgqSekt-SA 00:38–00:48. A fresh li
 Changed the material response on the canopy, seating and glass, registered the physical right gallery roof, and retained original light coordinates on the raised vertices. Relative to the otherwise identical control this cut right roof and upper seat RGB error by 22% across ten views. Eight azimuths of each front-row guest use separate hair and skin shading plus shirt palettes. At 00:47.58 their left and right head-color scores improved from 87.45 and 93.69 to 93.43 and 98.33, respectively. A stronger crown highlight was rejected after four comparisons worsened. The full eleven-region venue grade remains 96.86 (97.30 with HUD clear). The independently aligned moving view reached 96.94. A 4–0 game completed with four replays and zero runtime errors.
 
 [Ten-second 60 fps comparison](evidence/overnight/34-venue/opening-comparison.mp4) · [Full match](evidence/overnight/34-venue/full-game.mp4) · [Crowd](evidence/overnight/34-venue/spectators.jpg) · [Score rings](evidence/overnight/34-venue/rings-final.jpg) · [Court](evidence/overnight/34-venue/court.jpg).
+
+## Pass 35 – Gallery finish, walkway light and spectator tracking
+
+Weekly usage 77% → 81%, cost four points. Compared CFgqSekt-SA 00:42.62, 00:45.23 and 00:47.58, then graded the entire requested excerpt. The glass and upper seats now carry separate sunlit and shaded finishes on the actual meshes. Calibrated the grass and walkway across ten held-out angles. The left pit improved from 96.4 to 98.0, and the five-region flyover mean from 97.96 to 98.28. Three front-row spectators now follow the ball independently. The left row improved from 93.30 to 96.24 at 00:47.58; the right remained at 97.78. Rejected a paler head palette and restarted the full test before the first point. Integrated match 4–0, 56 measured contacts, four replays, zero reported errors. The background's fixed score reached 97.02 (HUD-clear 97.50); moving-view score 97.05. Mii presentation 98.1, court and camera 98.3, setup 98.1, descriptions 98.2 and live HUD 98.4.
+
+[Ten-second comparison](evidence/overnight/35-gallery/opening-comparison.mp4) · [Full game](evidence/overnight/35-gallery/full-game.mp4) · [Spectator close-ups](evidence/overnight/35-gallery/spectators.jpg) · [Racket and feet](evidence/overnight/35-gallery/serve-contact.jpg) · [Review](evidence/overnight/35-gallery/review.md).
+
+## Stop summary – 15% weekly reserve
+
+The guard returned exit 2 before pass 36. Weekly usage is 81%, leaving 19%. Reserving the last pass's four points reaches the user's 85% ceiling. Passes 32–35 were accepted locally. No push.
+
+The remaining visible gaps are the racket inclination and trailing heel at 00:46.30–00:46.37, the upper gallery seat texture and recessed glass around 00:45.23, and some individual hair silhouettes in the far-left row at 00:47.58. The venue remains under the 98-point target. Scores are scoped to the ten-second adaptation and retain the four selected player identities. The final regression used keyboard autoplay. Its 91.78-second match and 600-frame side-by-side are linked above.
