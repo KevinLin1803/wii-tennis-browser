@@ -1,0 +1,62 @@
+"""Bake additive court reactions from the tennis rig (60 Hz)."""
+import bpy
+import json
+import math
+import sys
+from pathlib import Path
+from mathutils import Quaternion, Vector
+
+output, study = map(Path, sys.argv[sys.argv.index('--') + 1:])
+rig = next(o for o in bpy.context.scene.objects if o.type == 'ARMATURE')
+rig.animation_data_clear()
+scene = bpy.context.scene
+scene.render.fps = 60
+# Shoulder turn, thigh flexion and vertical displacement relative to the stance.
+poses = {
+    'receive': [(0,0,0,0),(4,2,13,-.018),(9,8,6,.065),(13,12,3,.075),
+                (18,15,16,-.026),(25,9,8,-.012),(36,0,0,0)],
+    'stroke': [(0,0,0,0),(12,-9,4,0),(21,-20,9,0),(28,-14,6,0),
+               (33,0,0,0),(40,18,0,0),(50,23,3,0),(64,10,2,0),(78,0,0,0)]
+}
+channels = [('torso',(0,0,1)),('thigh.R',(1,0,0)),('thigh.L',(1,0,0)),
+            ('shin.R',(1,0,0)),('shin.L',(1,0,0))]
+data = {}
+for name, keys in poses.items():
+    rig.animation_data_clear()
+    origin = rig.location.copy()
+    for frame, yaw, bend, lift in keys:
+        for (bone_name, axis), angle in zip(channels,[yaw,-bend,-bend,2*bend,2*bend]):
+            bone = rig.pose.bones[bone_name]
+            local = bone.bone.matrix_local.to_quaternion().inverted() @ Vector(axis)
+            bone.rotation_quaternion = Quaternion(local,math.radians(angle))
+            if bone_name=='torso' and name=='stroke':
+                # Bank over the support leg as the racket rises through the finish.
+                bank=bone.bone.matrix_local.to_quaternion().inverted() @ Vector((0,-1,0))
+                bone.rotation_quaternion = Quaternion(bank,math.radians(.92*yaw)) @ bone.rotation_quaternion
+            bone.keyframe_insert('rotation_quaternion',frame=frame,group=bone_name)
+        rig.location.z=origin.z+lift
+        rig.keyframe_insert('location',frame=frame)
+    action=rig.animation_data.action
+    action.name='Rally '+name
+    action.use_fake_user=True
+    samples=[]
+    for frame in range(keys[-1][0]+1):
+        scene.frame_set(frame)
+        angles=[]
+        for bone_name,axis in channels[:2]:
+            bone=rig.pose.bones[bone_name]
+            q=bone.rotation_quaternion
+            local=bone.bone.matrix_local.to_quaternion().inverted() @ Vector(axis)
+            angles.append(2*math.atan2(Vector((q.x,q.y,q.z)).dot(local),q.w))
+        torso=rig.pose.bones['torso']
+        bank_axis=torso.bone.matrix_local.to_quaternion().inverted() @ Vector((0,-1,0))
+        q=torso.rotation_quaternion
+        bank=2*math.atan2(Vector((q.x,q.y,q.z)).dot(bank_axis),q.w)
+        samples.append([round(v,6) for v in (angles[0],-angles[1],rig.location.z-origin.z,bank)])
+    data[name]=samples
+    rig.location=origin
+output.write_text('const rallyMotion = '+json.dumps(data,separators=(',',':'))+';\n')
+scene.frame_start=0
+scene.frame_end=78
+scene.frame_set(0)
+bpy.ops.wm.save_as_mainfile(filepath=str(study.resolve()))

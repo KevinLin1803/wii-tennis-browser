@@ -288,6 +288,7 @@ body.opening-score .score-head img{height:14.12vh;top:-2.25vh}
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/SkeletonUtils.js"></script>
 <script src="models/mii/lineup-motion.js"></script>
+<script src="models/mii/rally-motion.js"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -904,6 +905,11 @@ function keepGripInReach(m){
  m.g.position.x+=dx*excess;m.g.position.z+=dz*excess;
  m.g.updateMatrixWorld(true);hand.position.copy(parent.worldToLocal(grip));
 }
+function rallyPose(curve,frame){
+ const f=clamp(frame,0,curve.length-1),i=Math.floor(f);
+ const a=curve[i],b=curve[Math.min(i+1,curve.length-1)];
+ return a.map((v,k)=>lerp(v,b[k],f-i));
+}
 function animateTennis(p,dt){
  const m=p.mesh,plan=S.plan;
  let sw=p.swing;
@@ -984,6 +990,18 @@ function animateTennis(p,dt){
   const duration=m.action.getClip().duration;
   m.action.time=Math.min(duration,contactFrameTime+phase);
   m.mixer.update(dt);
+  const [coil,bend,,bank]=rallyPose(rallyMotion.stroke,33+phase*60);
+  const torso=m.trunk ||= m.model.getObjectByName('torso');
+  m.trunkRest=torso.quaternion.clone();
+  rotateInWorld(torso,new THREE.Vector3(0,1,0),coil*(backhand?-1:1)*p.hand);
+  rotateInWorld(torso,new THREE.Vector3(0,0,1),bank*side(p.team)*(backhand?-1:1)*p.hand);
+  if(m.serveLegs){
+   const axis=new THREE.Vector3(1,0,0).applyQuaternion(m.g.quaternion);
+   for(const {bone,base} of m.serveLegs){
+    base.copy(bone.quaternion);
+    rotateInWorld(bone,axis.clone(),bend*(bone.name.startsWith('shin')?1.6:-.8));
+   }
+  }
   m.racketCarry=null;
   if(regularPrep&&m.groundBlend){
    const {grip,remaining}=m.groundBlend;
@@ -1099,7 +1117,13 @@ function animateTennis(p,dt){
   (S.state==='lineup'||S.state==='serveReady'||S.state==='toss')?1:0;
  m.readySplit=lerp(m.readySplit||0,waiting,1-Math.exp(-13*dt));
  const split=m.readySplit*(1-gait.weight);
- const netPlant=.13*watching*(1-gait.weight)+(p.team===you.team?.22:.65)*split;
+ const reacting=S.state==='rally'&&!sw&&ball.live;
+ const [reactYaw,reactBend,reactLift]=reacting?rallyPose(rallyMotion.receive,
+  (S.time-S.lastHitAt-(p.role==='front'?.025:.075))*60):[0,0,0];
+ const reaction=(ball.lastTeam===p.team?.55:1)*(1-.65*gait.weight);
+ const track=clamp((S.lastShotX-p.pos.x)/2,-1,1)||0;
+ m.g.position.y+=reaction*reactLift;
+ const netPlant=reaction*reactBend+.13*watching*(1-gait.weight)+(p.team===you.team?.22:.65)*split;
  const angles=[-.72*load-.36*rearTuck-netPlant,1.32*load+1.09*rearTuck+2*netPlant,-.24*load-.38*absorb-.70*serviceKneeFlex-.77*netPlant,.45*load+.70*absorb+1.40*serviceKneeFlex+1.54*netPlant];
  m.g.position.y-=.026*load+.16*serviceKneeFlex;
  if(settings.theme==='mii'&&landing){
@@ -1164,6 +1188,7 @@ function animateTennis(p,dt){
  const travelLean=.24*gaitWeight*clamp(gait.speed/3.4,0,1);
  const travelAxis=new THREE.Vector3(gait.direction.z,0,-gait.direction.x);
  rotateInWorld(trunk,travelAxis.clone(),travelLean);
+ rotateInWorld(trunk,new THREE.Vector3(0,1,0),-side(p.team)*track*reactYaw*reaction);
  if(split>.001){
   const across=new THREE.Vector3(1,0,0).applyQuaternion(m.g.quaternion);
   rotateInWorld(trunk,across,(p.team===you.team?.035:.26)*split);
@@ -2464,7 +2489,7 @@ function shoot(p,tg,t,o={}){
  ball.vel.copy(v);ball.live=true;ball.held=false;ball.lastTeam=p.team;ball.bounces=0;ball.serve=!!o.serve;ball.box=o.box||null;
  if(o.serve)S.serveContactTime=S.time;
  if(p.team===0)S.followingServe=!!o.serve;
- S.lastHitAt=S.time;S.state='rally';startSwing(p,o.stroke||'forehand');const ground=S.plan?.hitter===p&&S.plan.mode==='ground';
+ S.lastShotX=tg.x;S.lastHitAt=S.time;S.state='rally';startSwing(p,o.stroke||'forehand');const ground=S.plan?.hitter===p&&S.plan.mode==='ground';
  const reachSide=rside(p)*(o.stroke==='backhand'?-1:1);
  p.swing.wide=ground&&(o.stroke==='forehand'||o.stroke==='backhand')&&(f.x-p.pos.x)*reachSide>regularGroundstrokeReach;
  p.swing.regular=ground&&!p.swing.wide&&o.stroke==='forehand';
