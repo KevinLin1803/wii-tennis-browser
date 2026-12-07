@@ -1051,7 +1051,8 @@ function animateTennis(p,dt){
   m.wristRest=hand.quaternion.clone();
   m.g.updateMatrixWorld(true);
   if(regularPrep){
-   const weight=ease(clamp(1-groundTime/.075,0,1));
+   // Reach for a high or low intercept over the last 12 frames rather than the last 4.
+   const weight=ease(clamp(1-groundTime/.20,0,1));
    if(weight){
     const goal=parent.worldToLocal(new THREE.Vector3(plan.pt.x,plan.pt.y,plan.pt.z));
     hand.position.addScaledVector(goal.sub(parent.worldToLocal(strings.getWorldPosition(new THREE.Vector3()))),weight);
@@ -1108,6 +1109,43 @@ function animateTennis(p,dt){
    // Bring the support shoe down from the hop before the other leg gathers.
    const plant=ease(clamp((phase-.08)/.12,0,1))*(1-ease(clamp((phase-.36)/.12,0,1)));
    m.g.position.y-=Math.max(0,lowestSole(m))*plant;
+  }
+  if(settings.theme==='mii'&&m.serveLegs){
+   m.g.updateMatrixWorld(true);
+   const shoes=[m.model.getObjectByName('shoeR'),m.model.getObjectByName('shoeL')];
+   const moveAnkle=(i,dst,weight)=>{
+    const thigh=m.serveLegs[2*i].bone,shin=m.serveLegs[2*i+1].bone;
+    const hip=thigh.getWorldPosition(new THREE.Vector3());
+    // Keep the knee in the plane it already bends in.
+    const pole=shin.getWorldPosition(new THREE.Vector3()).sub(hip),axis=dst.clone().sub(hip).normalize();
+    if(pole.clone().addScaledVector(axis,-pole.dot(axis)).lengthSq()<1e-6)pole.set(0,0,-side(p.team));
+    placeCourtAnkle(thigh,shin,shoes[i],dst,pole,weight);
+   };
+   // The shoe that lands the hop stays where it touched down while the body
+   // settles over it, then releases into the first recovery step.
+   if(sw&&phase>.15&&phase<.45&&!sw.plant){
+    const i=shoes.findIndex(shoe=>lowestSole(m,shoe)<.004);
+    if(i>=0)sw.plant={i,anchor:shoes[i].getWorldPosition(new THREE.Vector3())};
+   }
+   const at=i=>shoes[i].getWorldPosition(new THREE.Vector3());
+   const seat=i=>moveAnkle(i,at(i).add(new THREE.Vector3(0,-lowestSole(m,shoes[i]),0)),1);
+   if(sw?.plant){
+    const {i,anchor}=sw.plant;
+    // Hold through frame 19, then lift into an eight-frame recovery step.
+    const hold=1-ease(clamp((phase-.33)/.14,0,1));
+    if(hold>.001)moveAnkle(i,new THREE.Vector3(anchor.x,at(i).y+(phase>.33?.08*Math.sin(Math.PI*hold):0),anchor.z),hold);
+    // Roll from the toe onto a flat sole over the six frames after touchdown.
+    const level=ease(clamp((phase-.20)/.10,0,1))*(1-ease(clamp((phase-.47)/.08,0,1)));
+    if(level>.001){
+     const sk=m.model.getObjectByName('Head').skeleton;
+     const sole=new THREE.Vector3(0,1,0).transformDirection(sk.boneInverses[sk.bones.indexOf(shoes[i])]).transformDirection(shoes[i].matrixWorld);
+     const axis=sole.clone().cross(new THREE.Vector3(0,1,0));
+     if(axis.lengthSq()>1e-8)rotateInWorld(shoes[i],axis.normalize(),level*Math.acos(clamp(sole.y,-1,1)));
+    }
+    if(phase<=.33){seat(i);seat(i)}
+   }
+   // Lift an ankle whose rolled sole would dip below the court.
+   for(let pass=0;pass<3;pass++)for(let i=0;i<2;i++)if(lowestSole(m,shoes[i])<-.0005)seat(i);
   }
   keepGripInReach(m);
   clearMonkeyGrip(m,sw,dt);
