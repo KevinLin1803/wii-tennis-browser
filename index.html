@@ -1284,7 +1284,7 @@ function loadTennis(){
   })),
   Promise.all(players.map(async player=>{
    try{
-    const asset=await loader.loadAsync('models/mii/players/'+player.name+'.glb?v=faceLighting28');
+    const asset=await loader.loadAsync('models/mii/players/'+player.name+'.glb?v=faceRelief28');
     // The canvas displays linear values directly. Preserve the authored portrait colours.
     asset.scene.traverse(part=>{if(part.isMesh&&part.material.map){
      part.material.map.encoding=THREE.LinearEncoding;
@@ -1336,7 +1336,7 @@ let miiCrowdHeads;
 function applyTheme(){
  const monkey=settings.theme==='monkey';
  document.querySelectorAll('.score-team img').forEach((img,i)=>{
-  img.src='models/score-faces/'+(monkey?'monkey':'mii')+i+(monkey?'.png':'.png?v=faceLighting28');
+  img.src='models/score-faces/'+(monkey?'monkey':'mii')+i+(monkey?'.png':'.png?v=faceRelief28');
  });
  monkeyScenery.forEach(n=>n.visible=monkey);
  if(miiCrowdHeads)miiCrowdHeads.visible=!monkey;

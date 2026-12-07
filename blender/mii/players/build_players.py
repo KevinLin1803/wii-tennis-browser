@@ -101,7 +101,7 @@ def portrait_head(face, width):
     # The eye tapers at both corners, with the outer corner slightly raised.
     mid=eye_y-1.8*dx
     arc=np.maximum(0,1-dx*dx)
-    upper=mid-eye_h*arc
+    upper=mid-eye_h*arc**(.74 if face=='mike' else .92)
     lower=mid+.76*eye_h*arc
     socket=edge((1-np.abs(dx))*eye_w)*front
     lid=socket*edge(y-upper)*edge(lower-y)
@@ -110,7 +110,8 @@ def portrait_head(face, width):
     layer(lid*edge((1-iris)*eye_h*.45),'#535263' if face=='mike' else '#44352c')
     layer(lid*edge((.35-iris)*eye_h*.65),'#201b1e')
     layer(lid*edge(1.45-np.hypot(lateral-eye_x+2,y-eye_y+2.8)),'#f5eee4')
-    layer(socket*edge(y-upper+1.1)*edge(upper+2.1-y),ink)
+    lash={'mike':2.7,'sarah':3.1,'elisa':2.2}[face]
+    layer(socket*edge(y-upper+1.1)*edge(upper+lash-y),ink)
     brow_width=eye_w+3
     t=(lateral-eye_x)/brow_width
     brow_y=eye_y-20-(5 if face=='mike' else 2)*t-3*np.maximum(0,1-t*t)
@@ -125,6 +126,9 @@ def portrait_head(face, width):
     layer(front*edge(mw-lateral)*edge((2 if face=='mike' else 4.2)*lip-np.abs(y-lip_y)),
           '#724a3e' if face=='mike' else '#a2564c')
     layer(front*edge(mw-lateral)*edge(1.1*lip-np.abs(y-mouth_y)),ink)
+    if face!='mike':
+        layer(front*edge(mw*.85-lateral)*edge(1.9*lip-np.abs(y-mouth_y-3*lip)),
+              '#af6956' if face=='sarah' else '#b67a69')
     tex=bpy.data.images.new(face+' face colour',W,H,alpha=False)
     tex.colorspace_settings.name='Non-Color'
     tex.pixels.foreach_set(atlas.ravel());tex.pack()
@@ -138,13 +142,22 @@ def portrait_head(face, width):
     tree.links.new(im.outputs['Color'],bs.inputs['Emission'])
     bs.inputs['Emission Strength'].default_value=.5
     bs.inputs['Roughness'].default_value=.6
-    n=80;rows=[]
-    for yy in np.linspace(bottom,top,81):
+    n=112;rows=[];stacks=100
+    for yy in np.linspace(bottom,top,stacks+1):
         def row(a,yy=yy):
             xx=axis+sin(a)*radius(yy)*.96
-            nose=exp(-((xx-89)/13)**2-((yy-({'mike':155,'sarah':143,'elisa':137}[face]))/15)**2)
-            cheek=exp(-((abs(xx-90)-41)/24)**2-((yy-145)/25)**2)
-            depth=radius(yy)/80*.216*cos(a)+max(0,cos(a))*(.063*nose+.012*cheek)
+            # The tip projects over a tapered bridge; the upper lid overhangs the socket.
+            local_x=xx-axis
+            nw={'mike':10.4,'sarah':13.0,'elisa':9.8}[face]
+            tip=exp(-((local_x/nw)**2+((yy-ny)/9.2)**2))
+            bridge=exp(-((local_x/(nw*.72))**2+((yy-ny+12)/20)**2))
+            wing=exp(-(((abs(local_x)-nw*.64)/(nw*.52))**2+((yy-ny-1)/5.8)**2))
+            eye_t=(abs(local_x)-eye_x)/eye_w
+            eyelid_y=eye_y-1.8*eye_t-eye_h*max(0,1-eye_t**2)
+            eyelid=exp(-eye_t**4-((yy-eyelid_y)/4.5)**2)
+            cheek=exp(-((abs(local_x)-41)/24)**2-((yy-145)/25)**2)
+            relief=.051*tip+.031*bridge+.014*wing+.009*eyelid+.012*cheek
+            depth=radius(yy)/80*.216*cos(a)+max(0,cos(a))*relief
             fringe=np.interp(a,angle,hairline)
             hair_shell=.009*np.clip((fringe-yy)/4,0,1)
             return (width* sin(a)*radius(yy)/80+sin(a)*hair_shell,
@@ -154,7 +167,7 @@ def portrait_head(face, width):
     obj=surface('Head',rows,mat,'head',n);uv=obj.data.uv_layers.new(name='Portrait')
     for p in obj.data.polygons[:-2]:
         i,j=divmod(p.index,n)
-        for idx,coord in zip(p.loop_indices,[(j/n,i/80),((j+1)/n,i/80),((j+1)/n,(i+1)/80),(j/n,(i+1)/80)]):uv.data[idx].uv=coord
+        for idx,coord in zip(p.loop_indices,[(j/n,i/stacks),((j+1)/n,i/stacks),((j+1)/n,(i+1)/stacks),(j/n,(i+1)/stacks)]):uv.data[idx].uv=coord
 
 def build(slot,face,width,head_width,shirt_color,shorts_color):
     global rig
