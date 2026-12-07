@@ -315,7 +315,7 @@ const skyC=document.createElement('canvas');skyC.width=4;skyC.height=256;
 {const x=skyC.getContext('2d'),g=x.createLinearGradient(0,0,0,256);g.addColorStop(0,'#82bed1');g.addColorStop(.55,'#b9dfe1');g.addColorStop(1,'#edf3d8');x.fillStyle=g;x.fillRect(0,0,4,256)}
 scene.background=new THREE.CanvasTexture(skyC);
 scene.fog=new THREE.Fog(0xd6eeff,55,140);
-scene.add(new THREE.HemisphereLight(0xffffff,0x5d7d55,0.7));
+const skyFill=new THREE.HemisphereLight(0xffffff,0x5d7d55,.7);scene.add(skyFill);
 const sun=new THREE.DirectionalLight(0xffffff,0.72);sun.position.set(10,22,9);scene.add(sun);
 // Cast the sideline shadow upcourt while preserving the soft fill on the kits.
 const courtSun=new THREE.DirectionalLight(0xffffff,0);courtSun.position.set(12,22,30);courtSun.castShadow=true;
@@ -1673,7 +1673,7 @@ async function importedAsset(name){
  return asset.scene;
 }
 const monkeyScenery=[],miiSigns=[];
-let miiCrowdHeads;
+let miiCrowdHeads,courtShadowReceiver;
 function applyTheme(){
  const monkey=settings.theme==='monkey';
  document.querySelectorAll('.score-team img').forEach((img,i)=>{
@@ -2009,7 +2009,7 @@ async function installVenue(){
   const shadowCourt=new THREE.Mesh(new THREE.PlaneGeometry(20,37),
    new THREE.ShadowMaterial({opacity:.34,depthWrite:false}));
   shadowCourt.rotation.x=-Math.PI/2;shadowCourt.position.y=.018;
-  shadowCourt.receiveShadow=true;shadowCourt.renderOrder=1;scene.add(shadowCourt);
+  courtShadowReceiver=shadowCourt;shadowCourt.receiveShadow=true;shadowCourt.renderOrder=1;scene.add(shadowCourt);
  }
  // The archive includes the layered shrub cards along the clubhouse wall.
  const sceneryStart=scene.children.length;
@@ -2840,6 +2840,34 @@ const lineupFeet=[[.255,.768],[.379,.468],[.738,.468],[.628,.768]];
 const lineupTransforms=[];
 const lineupMask=new THREE.MeshBasicMaterial({color:0x353349,skinning:true});
 const lineupFrames=[0x468bb3,0xb9c5a7].map(color=>new THREE.MeshBasicMaterial({color,skinning:true,side:THREE.DoubleSide}));
+// The silhouette of the tubular frame comes from the mesh normals. Only the
+// lineup uses this finish; the regulation rally racket keeps its match material.
+const portraitFrames=[0x245a8c,0x838f70].map(color=>new THREE.MeshPhongMaterial({
+ color,specular:0x35465b,shininess:23,side:THREE.DoubleSide
+}));
+const portraitFinishes=new WeakMap();
+function lineupFinish(material,isShirt){
+ let finish=portraitFinishes.get(material);
+ if(finish)return finish;
+ finish=material.clone();
+ finish.roughness=isShirt?.55:.46;
+ if(isShirt){
+  // A little diffuse bounce on the shaded side and the rolled shoulder
+  // highlight remain visible at the size of the selection portraits.
+  finish.color.lerp(new THREE.Color(0xb78b69),.12);
+  finish.onBeforeCompile=shader=>{
+   shader.vertexShader='varying float kitHeight;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+    '#include <begin_vertex>\n kitHeight=position.y;');
+   shader.fragmentShader='varying float kitHeight;\n'+shader.fragmentShader.replace('#include <emissivemap_fragment>',`
+    #include <emissivemap_fragment>
+    float shoulder=smoothstep(.97,1.085,kitHeight);
+    float key=max(dot(normalize(normal),normalize(vec3(-.52,.66,.55))),0.);
+    totalEmissiveRadiance+=diffuseColor.rgb*.07+vec3(.18,.084,.043)*shoulder*(.35+.65*key);
+   `);
+  };
+ }
+ portraitFinishes.set(material,finish);return finish;
+}
 const portraitPoint=new THREE.Vector3(),portraitTarget=new THREE.Vector3();
 const portraitRotation=new THREE.Quaternion(),portraitBasis=new THREE.Matrix4();
 const portraitNormal=new THREE.Vector3(0,0,1),portraitShaft=new THREE.Vector3(),portraitAcross=new THREE.Vector3();
@@ -2869,7 +2897,18 @@ for(let i=0;i<8;i++){
  patch.renderOrder=2;lineupContacts.add(patch);
 }
 lineupContacts.visible=false;scene.add(lineupContacts);
-const portraitLight=new THREE.DirectionalLight(0xffedcf,.42);
+const portraitLight=new THREE.DirectionalLight(0xffe7d8,.88);
+portraitLight.castShadow=true;
+portraitLight.shadow.mapSize.set(2048,2048);
+Object.assign(portraitLight.shadow.camera,{left:-16,right:16,top:14,bottom:-14,near:1,far:76});
+portraitLight.shadow.normalBias=.025;portraitLight.shadow.bias=-.00035;
+// Only the four portraits receive this light's shadows. The contact patches
+// sit on the grass underneath the screen-projected shoes.
+function lightLineup(active){
+ portraitLight.visible=lineupContacts.visible=active;
+ sun.intensity=active?.24:.72;skyFill.intensity=active?.88:.7;
+ if(courtShadowReceiver)courtShadowReceiver.visible=!active;
+}
 portraitLight.visible=false;scene.add(portraitLight);
 function placeLineupLegs(m,side,scale,index,saved){
  const sk=m.model?.getObjectByName('Head')?.skeleton;
@@ -2899,7 +2938,7 @@ function placeLineupLegs(m,side,scale,index,saved){
 function poseLineup(){
  const portraits=S.state==='menu'||(S.state==='lineup'&&S.time<4.14&&!lineupPicture);
  audience.visible=!portraits;
- portraitLight.visible=lineupContacts.visible=portraits;
+ lightLineup(portraits);
 
  const fading=S.state==='lineup'&&S.time>=3.72&&S.time<4.14;
  lineupFade.visible=fading&&!!lineupPicture;
@@ -2909,12 +2948,12 @@ function poseLineup(){
  if(lineupPicture){lineupPicture.dispose();lineupPicture=null;lineupFade.material.uniforms.picture.value=null}
  if(S.state!=='menu'&&(S.state!=='lineup'||S.time>=4.14))return;
  camera.updateMatrixWorld(true);
- portraitLight.position.set(-.72,1.3,1.1).applyQuaternion(camera.quaternion);
+ portraitLight.position.set(-15,31,21).applyQuaternion(camera.quaternion);
  for(const patch of lineupContacts.children)patch.visible=false;
  for(const [i,p] of players.entries()){
   const m=p.mesh,group=m.g,side=p.team===0?1:-1;
   const saved=m.lineupPose ||= {group,pos:new THREE.Vector3(),rot:new THREE.Quaternion(),scale:new THREE.Vector3(),
-   handPos:new THREE.Vector3(),mountRot:new THREE.Quaternion(),mountScale:new THREE.Vector3(),masked:[],hidden:[],shadowCasters:[],joints:[]};
+   handPos:new THREE.Vector3(),mountRot:new THREE.Quaternion(),mountScale:new THREE.Vector3(),masked:[],hidden:[],shadowReceivers:[],joints:[]};
   saved.pos.copy(group.position);saved.rot.copy(group.quaternion);saved.scale.copy(group.scale);
   lineupTransforms.push(saved);
   const [x,y]=lineupFeet[i],unknown=p.team===1&&(S.state==='menu'||S.time<1.73);
@@ -2924,14 +2963,22 @@ function poseLineup(){
   const portraitHeight=.318*Math.min(1,camera.aspect/(16/9));
   const scale=2*depth*Math.tan(THREE.MathUtils.degToRad(camera.fov/2))*portraitHeight/1.75;
   group.position.copy(portraitPoint);
-  portraitRotation.setFromEuler(new THREE.Euler(.08,side*.65,-side*.21,'ZXY')).premultiply(camera.quaternion);
+  // Counter-shift the pelvis as the chest travels toward the net. The head
+  // stays above the forward foot instead of tipping the whole figure over.
+  group.position.add(portraitTarget.set(-side*(i===1?.09:.045),.038,0).multiplyScalar(scale).applyQuaternion(camera.quaternion));
+  portraitRotation.setFromEuler(new THREE.Euler(.23,side*.67,-side*.305,'ZXY')).premultiply(camera.quaternion);
   group.quaternion.copy(portraitRotation);
   group.scale.multiplyScalar(scale);
   if(settings.theme==='mii'){
    group.scale.x*=1.08;
    const head=m.model?.getObjectByName('head');
-   if(head){saved.head=head;saved.headScale ||= new THREE.Vector3();saved.headScale.copy(head.scale);
-    head.scale.multiply(new THREE.Vector3(1.02,.96,1.02));}
+   if(head){saved.joints.push([head,head.quaternion.clone()]);
+    group.updateMatrixWorld(true);
+    const levelAxis=new THREE.Vector3(0,0,1).applyQuaternion(camera.quaternion)
+     .applyQuaternion(head.parent.getWorldQuaternion(new THREE.Quaternion()).invert());
+    head.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(levelAxis,side*.22));
+    saved.head=head;saved.headScale ||= new THREE.Vector3();saved.headScale.copy(head.scale);
+    head.scale.multiply(new THREE.Vector3(1.02,1.025,1.02));}
   }
   group.updateMatrixWorld(true);
 
@@ -2943,17 +2990,17 @@ function poseLineup(){
    const hand=m.handBone,parent=hand.parent;
    saved.hand=hand;saved.handPos.copy(hand.position);
    saved.mount=mount;saved.mountRot.copy(mount.quaternion);saved.mountScale.copy(mount.scale);mount.scale.multiplyScalar(1.115);
-   portraitTarget.set(side*(unknown?.37:[.46,.39,.43,.38][i]),unknown?.47:[.65,.57,.61,.66][i],unknown?-.23:.30).multiplyScalar(scale).applyQuaternion(camera.quaternion).add(group.position);
+   portraitTarget.set(side*(unknown?.37:[.46,.36,.43,.38][i]),unknown?.47:[.61,.49,.57,.62][i],unknown?-.23:.30).multiplyScalar(scale).applyQuaternion(camera.quaternion).add(group.position);
    parent.worldToLocal(portraitTarget);
    parent.worldToLocal(mount.getWorldPosition(portraitPoint));
    hand.position.add(portraitTarget.sub(portraitPoint));
    hand.updateWorldMatrix(true,false);
    const frontRow=i===0||i===3;
-   portraitShaft.set(side*(frontRow?.65:.70),frontRow?.65:.55,.44).normalize();
+   portraitShaft.set(side*(frontRow?.70:.77),frontRow?.74:.60,.44).normalize();
    if(unknown)portraitShaft.set(-side*.43,.80,-.42).normalize();
    portraitNormal.set(0,0,1);
    portraitAcross.crossVectors(portraitNormal,portraitShaft).normalize();
-   if(unknown)portraitAcross.applyAxisAngle(portraitShaft,.98);
+   portraitAcross.applyAxisAngle(portraitShaft,unknown?.98:side*.16);
    portraitNormal.crossVectors(portraitShaft,portraitAcross);
    portraitBasis.makeBasis(portraitNormal,portraitShaft,portraitAcross);
    portraitRotation.setFromRotationMatrix(portraitBasis).premultiply(camera.quaternion);
@@ -2962,13 +3009,17 @@ function poseLineup(){
   }
   group.traverse(obj=>{
    if(!obj.isMesh||!obj.visible)return;
-   if(obj.castShadow){saved.shadowCasters.push(obj);obj.castShadow=false}
+   if(obj.castShadow&&!obj.receiveShadow){
+    saved.shadowReceivers.push(obj);obj.receiveShadow=true;
+   }
    if(unknown){
     // Transparent guest face decals are quads extending past the solid head.
     if((obj.material.transparent||obj.material.alphaTest>0)&&!mount?.getObjectById(obj.id)){saved.hidden.push(obj);obj.visible=false}
     else{saved.masked.push([obj,obj.material]);obj.material=lineupMask}
-   }else if(obj.material.name==='Blue_tns_rkt'&&obj.geometry.boundingBox?.max.y>.1){
-    saved.masked.push([obj,obj.material]);obj.material=lineupFrames[p.team];
+   }else if(lineupFrames.includes(obj.material)||(obj.material.name==='Blue_tns_rkt'&&obj.geometry.boundingBox?.max.y>.1)){
+    saved.masked.push([obj,obj.material]);obj.material=portraitFrames[p.team];
+   }else if(settings.theme==='mii'&&(obj.name==='Tennis_shirt'||obj.name==='Collar'||/hair/i.test(obj.material.name))){
+    saved.masked.push([obj,obj.material]);obj.material=lineupFinish(obj.material,obj.name==='Tennis_shirt'||obj.name==='Collar');
    }
   });
 
@@ -2981,7 +3032,7 @@ function poseLineup(){
   lineupFade.material.uniforms.picture.value=lineupPicture.texture;
   lineupFade.material.uniforms.opacity.value=1;lineupFade.visible=true;
   restoreLineup();
-  audience.visible=true;portraitLight.visible=lineupContacts.visible=false;
+  audience.visible=true;lightLineup(false);
  }
 }
 function restoreLineup(){
@@ -2995,8 +3046,8 @@ function restoreLineup(){
   if(mount){mount.scale.copy(saved.mountScale);mount.quaternion.copy(saved.mountRot);}
   for(const [part,material] of masked)part.material=material;
   for(const part of saved.hidden)part.visible=true;
-  for(const part of saved.shadowCasters)part.castShadow=true;
-  saved.shadowCasters.length=0;saved.hidden.length=0;masked.length=0;
+  for(const part of saved.shadowReceivers)part.receiveShadow=false;
+  saved.shadowReceivers.length=0;saved.hidden.length=0;masked.length=0;
  }
  lineupTransforms.length=0;
 }
