@@ -1080,11 +1080,21 @@ function animateTennis(p,dt){
   m.g.position.y+=serveHeight(servePeak+(airborne-servePeak)*1.28)-serveHeight(airborne);
  }
  m.g.updateMatrixWorld(true);
+ // A rotation axis is an axial vector: a reflected parent reverses its
+ // orientation. The left-handed rig has a negative world determinant.
+ function localRotationAxis(bone,axis){
+  if(p.hand<0){
+   bone.parent.updateWorldMatrix(true,false);
+   if(bone.parent.matrixWorld.determinant()<0)
+    return axis.transformDirection(bone.parent.matrixWorld.clone().invert()).negate();
+  }
+  return axis.applyQuaternion(bone.parent.getWorldQuaternion(new THREE.Quaternion()).invert());
+ }
  const axis=new THREE.Vector3(1,0,0).applyQuaternion(m.g.quaternion);
  for(let i=0;i<m.serveLegs.length;i++){
   const {bone,base}=m.serveLegs[i];base.copy(bone.quaternion);
   if(!angles[i])continue;
-  const localAxis=axis.clone().applyQuaternion(bone.parent.getWorldQuaternion(new THREE.Quaternion()).invert());
+  const localAxis=localRotationAxis(bone,axis.clone());
   bone.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(localAxis,angles[i]));
   bone.updateMatrixWorld(true);
  }
@@ -1111,7 +1121,7 @@ function animateTennis(p,dt){
  // across the body while the head recovers towards the outgoing ball.
  function rotateInWorld(bone,axis,radians){
   if(!radians)return;
-  axis.applyQuaternion(bone.parent.getWorldQuaternion(new THREE.Quaternion()).invert());
+  localRotationAxis(bone,axis);
   bone.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(axis,radians));
  }
  const follow=sw?.serviceMotion?(1-Math.pow(1-clamp(age/.19,0,1),2))*(1-ease(clamp((age-.29)/.43,0,1))):0;
@@ -1953,7 +1963,7 @@ async function installVenue(){
  const leftSeats=[-15.0,-12.9,-4.82,-3.13,-1.94,-.62,.95,2.05,4.8,7.8,10.8,12.5,15.7];
  const rightSeats=[-14.1,-11.4,-8.3,-3.6,.25,2.25,3.12,5.02,6.27,6.94,12.7,15.35];
  for(const [side,row] of [[-1,leftSeats],[1,rightSeats]])
-  for(const z of row)seats.push([(side<0?-9.8:9.91),.91,z+(side<0?.53:0)]);
+  for(const z of row)seats.push([(side<0?-9.8:9.91),side<0 ? .72 : .91,z+(side<0?.53:0)]);
  let bodyGeometry=new THREE.CylinderGeometry(.14,.205,.51,12),handGeometry;
  try{
   const spectator=await importedAsset('fan');
@@ -1978,7 +1988,7 @@ async function installVenue(){
  const hands=handGeometry&&new THREE.InstancedMesh(handGeometry,mat(0xffffff),seats.length);
  if(hands)scene.add(hands);
  const crowdShirts=[
-  0xc6b363,0xb39d78,0xbba68a,0x92a571,0xbc9990,0x91abbc,0xb8a863,0xb5a7b3,0xc1b47a,0xb89e83,0x9caa79,0xc4aec3,0xb39f92,
+  0xc1a774,0xbbc18a,0x93ac80,0x86a6a2,0x98afb6,0xb6b18a,0xabb27f,0xc2b786,0xb9aa87,0xb19282,0xa3a47d,0xb7b8c3,0xbba184,
   0xc2a881,0xc2b37a,0xc08f84,0xc3aa8a,0xa3b889,0xd1b767,0x91a9b6,0xd5be79,0xaa9d7c,0xb4a2af,0xb9aa7d,0xb8998d];
  // A single wrapped map keeps the front row legible through the sideline replay.
  const crowdFace=document.createElement('canvas');crowdFace.width=512;crowdFace.height=64;
@@ -2016,11 +2026,13 @@ async function installVenue(){
   // Front-row spectators look across the playing surface with slight variation along the bench.
   const facing=Math.atan2(-x,16.-.47*z+.65*((i%3)-1));
   const complexion=(i*13+Math.floor(i/7))%skinCols.length;
-  pose.position.set(x-.10*Math.sign(x),y+.25,z);pose.rotation.set(0,facing,0);
-  pose.scale.set(2.24,1.68,1.74);pose.updateMatrix();fans.setMatrixAt(i,pose.matrix);
+  const stagger=Math.sin(1.47*i),lean=.032*Math.cos(2.13*i);
+  pose.position.set(x+Math.sign(x)*(.03+lean),y+.295,z+.028*stagger);
+  pose.rotation.set(.045*stagger,facing,lean);
+  pose.scale.set(1.98+.08*stagger,1.73+.09*stagger,1.61);pose.updateMatrix();fans.setMatrixAt(i,pose.matrix);
   fans.setColorAt(i,color.setHex(crowdShirts[i%crowdShirts.length]));
   if(hands){hands.setMatrixAt(i,pose.matrix);hands.setColorAt(i,color.setHex(skinCols[complexion]))}
-  pose.position.set(x,y+.75,z);pose.scale.set(1,1.1,1);pose.updateMatrix();
+  pose.position.set(x,y+.725+.035*stagger,z);pose.rotation.set(0,facing,0);pose.scale.set(1,1.1,1);pose.updateMatrix();
   heads.setMatrixAt(i,pose.matrix);
   pose.rotateX(.10+(i%3)*.11);pose.rotateZ(((i%5)-2)*.07);
   pose.scale.y*=1+(i%3)*.07;pose.updateMatrix();hair.setMatrixAt(i,pose.matrix);
@@ -2039,7 +2051,7 @@ async function installVenue(){
  try{
   const atlas=await new THREE.TextureLoader().loadAsync('models/mii/gallery-heads.png?v=8styles2');
   const geo=new THREE.PlaneGeometry(.55,.58);
-  const styles=new Float32Array([2,0,5,3,4,1,3,6,5,2,0,7,3, 2,3,1,5,4,5,2,6,0,7,1,3]);
+  const styles=new Float32Array([2,1,5,4,3,3,6,1,4,2,1,5,3, 2,3,1,0,4,5,0,6,5,7,1,3]);
   geo.setAttribute('portraitRow',new THREE.InstancedBufferAttribute(styles,1));
   const material=new THREE.ShaderMaterial({
    uniforms:{portraits:{value:atlas},attention:{value:new THREE.Vector3()}},
@@ -2071,7 +2083,21 @@ async function installVenue(){
      float t=smoothstep(.32,.68,fract(viewIndex));
      float alpha=mix(a.a,b.a,t);
      if(alpha<.40)discard;
-     gl_FragColor=vec4(mix(a.rgb*a.a,b.rgb*b.a,t)/alpha*vec3(.94,.95,.86),1.);
+     vec3 head=mix(a.rgb*a.a,b.rgb*b.a,t)/alpha;
+     // The blond gallery guest has fair skin; the other bronze and cap guests
+     // preserve their darker complexion. Keep brows and eyes in the portrait.
+     if(abs(row-3.)<.1){
+      float skin=smoothstep(.12,.22,head.r-head.g)*smoothstep(.25,.42,head.r);
+      head=mix(head,head*vec3(.74,.65,.58)+vec3(.22,.39,.28),skin);
+      head+=vec3(.08,.08,.036)*(1.-skin)*smoothstep(.26,.5,head.r);
+     }
+     // Warm outdoor key on the crown, with cool fill below the hairline.
+     vec2 disk=(cellUV-.5)*vec2(2.2,2.0);
+     vec3 normal=vec3(disk,sqrt(max(0.,1.-dot(disk,disk))));
+     float key=max(0.,dot(normal,normalize(vec3(-.64,.68,.27))));
+     float hair=1.-smoothstep(.28,.64,head.r);
+     head=head*(.90+.11*key)+vec3(.09,.096,.052)*key*(.45+.55*hair);
+     gl_FragColor=vec4(head*vec3(.94,.95,.86),1.);
     }`
   });
   miiCrowdHeads=new THREE.InstancedMesh(geo,material,seats.length);
@@ -2085,7 +2111,10 @@ async function installVenue(){
    const value=material.uniforms.attention.value;
    const tracking=S.state==='rally'&&ball.live?1:0;
    const follow=1.-Math.exp(-8.*dt);
-   value.x+=((ball.pos.x||0)-value.x)*follow;value.y+=(clamp(ball.pos.z+.92*ball.vel.z,-24,24)-value.y)*follow;
+   // The audience turns together as the ball crosses the net. Spectators at
+   // the far corner still follow the stroke through the receiver's end.
+   const targetZ=36.*Math.tanh((ball.pos.z+.12*ball.vel.z)/5.);
+   value.x+=((ball.pos.x||0)-value.x)*follow;value.y+=(targetZ-value.y)*follow;
    value.z+=(tracking-value.z)*follow;
   };
   scene.add(miiCrowdHeads);monkeyScenery.push(heads,hair);
@@ -2714,7 +2743,9 @@ function updateMatchCamera(dt){
  const cy=lerp(camera.position.y,lerp(6.53,6.37,travel),follow);
  const lens=lerp(camera.fov,lerp(30.46,liveLens,travel),follow);
  const ballDepth=clamp((you.pos.z-ball.pos.z-4)/15,0,1);
- const desiredTilt=S.state==='rally'&&S.followingServe?travel*ballDepth*.83:0;
+ // Ease back toward the near baseline as the opponent's return approaches.
+ const returnDepth=ball.lastTeam===1?clamp((ball.pos.z+4)/11,0,1):0;
+ const desiredTilt=S.state==='rally'&&S.followingServe?travel*(ballDepth*.83-returnDepth*.96):0;
  serviceTilt=lerp(serviceTilt,desiredTilt,1-Math.exp(-12*dt));
  const pitch=THREE.MathUtils.degToRad(serviceTilt+lerp(15.44,16.52,clamp((lens-30.46)/(liveLens-30.46),0,1))+clamp((cz-baseZ)*1.35,-1.4,2.5));
  camera.position.set(cx,cy,cz);camera.lookAt(cx,cy-Math.tan(pitch)*20,cz-20);setLens(lens);
