@@ -432,3 +432,7 @@ Weekly usage 87% to 88%. Accept. At impact the shoe span reached about 39 px ver
 ## Pass 38 – Touchdown and first recovery stride
 
 Weekly usage 88% to 89%. Accept. At 24 frames after contact the shoulder tilt held while the opposite shoe opened into recovery. The gap between shoes measured approximately 34 px, compared with 19 px before and 30 px in the source. At +30 it was 30 px against 26 px. The support foot came down earlier. Participant positions and hit outcomes remained consistent across all 78 contacts. [Comparison](evidence/overnight/38-recovery/footwork.mp4).
+
+## Pass 39 – Ankle roll on both wings
+
+Weekly gauge read 89% at both ends of this pass. Accept. At +16 to +20 frames the support shoe lands with a level lower edge. Pass 38 still showed the shoe rolling onto its outside edge. The independent review found the free shoe remained visibly lifted and the mirror held at the backhand. The full game and all four replays passed. [Both wings](evidence/overnight/39-sole/both-wings.mp4).

@@ -929,6 +929,10 @@ function animateTennis(p,dt){
  const m=p.mesh,plan=S.plan;
  let sw=p.swing;
  const gait=sampleCourtGait(p,dt);
+ if(m.strokeFeetActive){
+  for(const f of m.strokeFeet)f.bone.quaternion.copy(f.before);
+  m.strokeFeetActive=false;
+ }
  for(const f of gait.feet)f.shoe.quaternion.copy(f.base);
  if(m.handRest)m.handBone.position.copy(m.handRest);
  if(m.trailRest)m.trailLeg.position.copy(m.trailRest);
@@ -1047,6 +1051,25 @@ function animateTennis(p,dt){
   if(m.serveLegs&&gait.weight>.015){
    const walking=regularPrep?ease(clamp((groundTime-.15)/.25,0,1)):ease(clamp((phase-.38)/.24,0,1));
    applyCourtFootwork(p,gait,walking*gait.weight);
+  }
+  // Let the ankle roll independently of hip abduction, especially on landing.
+  if(!m.strokeFeet){
+   const sk=m.model.getObjectByName('Head').skeleton;
+   m.strokeFeet=['R','L'].map(suffix=>{
+    const bone=sk.getBoneByName('shoe'+suffix);
+    const up=new THREE.Vector3(0,1,0).transformDirection(sk.boneInverses[sk.bones.indexOf(bone)]);
+    return {bone,up,before:bone.quaternion.clone()};
+   });
+  }
+  m.strokeFeetActive=true;
+  const ankleWeight=ease(clamp((phase+.35)/.18,0,1))*(1-ease(clamp((phase-.43)/.21,0,1)));
+  for(const [i,foot] of m.strokeFeet.entries()){
+   foot.before.copy(foot.bone.quaternion);
+   foot.bone.updateWorldMatrix(true,false);
+   const normal=foot.up.clone().transformDirection(foot.bone.matrixWorld);
+   const free=(i===0)!==backhand;
+   const angle=Math.atan2(normal.x,normal.y);
+   rotateInWorld(foot.bone,new THREE.Vector3(0,0,1),angle*ankleWeight*(free?.52:.90));
   }
   if(!regularPrep&&phase>.08&&phase<.48){
    // Bring the support shoe down from the hop before the other leg gathers.
