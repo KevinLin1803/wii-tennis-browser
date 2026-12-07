@@ -1017,7 +1017,7 @@ function animateTennis(p,dt){
   const duration=m.action.getClip().duration;
   m.action.time=Math.min(duration,contactFrameTime+phase);
   m.mixer.update(dt);
-  const [coil,bend,,bank,kick,recovery,roll]=rallyPose(rallyMotion.stroke,33+phase*60);
+  const [coil,bend,,bank,kick,recovery,roll,heightOffset]=rallyPose(rallyMotion.stroke,33+phase*60);
   const torso=m.trunk ||= m.model.getObjectByName('torso');
   m.trunkRest=torso.quaternion.clone();
   rotateInWorld(torso,new THREE.Vector3(0,1,0),coil*(backhand?-1:1)*p.hand);
@@ -1080,12 +1080,13 @@ function animateTennis(p,dt){
    rotateInWorld(foot.bone,new THREE.Vector3(0,0,1),angle*ankleWeight*(free?.52:.90));
    if(free)rotateInWorld(foot.bone,new THREE.Vector3(1,0,0),-side(p.team)*roll*(m.approachRoll??1));
   }
-  if(regularPrep&&phase>-.34){
+  if((regularPrep&&phase>-.34)||heightOffset<-.001){
    const stance=ease(clamp((phase+.34)/.14,0,1))*(1-ease(clamp((phase+.115)/.115,0,1)));
    for(const [i,foot] of m.strokeFeet.entries()){
     const shoe=foot.bone,free=(i===0)!==backhand;
     const height=lowestSole(m,shoe);
-    const rise=free?Math.max(0,.008-height):-height*stance;
+    const rise=regularPrep?(free?Math.max(0,.008-height):-height*stance)
+     :(free?Math.max(.008-height,heightOffset):0);
     if(Math.abs(rise)<.001)continue;
     const thigh=m.serveLegs[i*2].bone,shin=m.serveLegs[i*2+1].bone;
     const ankle=shoe.getWorldPosition(new THREE.Vector3()),shoeWorld=shoe.matrixWorld.clone();

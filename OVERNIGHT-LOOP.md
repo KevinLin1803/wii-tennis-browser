@@ -456,3 +456,7 @@ Weekly usage 91% at both readings. The forehand and backhand showed the correct 
 ## Pass 44 – Carry the approach heel with the thigh and knee
 
 Weekly usage 92% at both readings. Accept. At six frames before contact, the free shoe cleared the court by 5.0–5.2 cm, with the opposing sole 0.5–1.1 cm above the court. At nine frames before impact, the projected stance grew from 20 to 32 px on forehand and 18 to 26 px on backhand. The reviewer confirmed the heel rolls outward on both sides without disturbing the torso. The full 4–0 game passed. [Both wings](evidence/overnight/44-approach/both-wings.mp4).
+
+## Pass 45 – Groundstroke free-leg extension at the apex
+
+Weekly usage 92% at both readings. Accept the fractional Blender IK bake. The first bake rounded the new channel to zero, which the pose trace caught. At eight frames after contact the corrected mirrored shoe-height gap fell from 22 to 16 px, or 17 to 6 cm in court space, with identical lateral separation. The independent comparison put both wings within the reference's projected range. All 78 hits and four replays passed in the full game. [Both wings](evidence/overnight/45-extension/accepted/both-wings.mp4).

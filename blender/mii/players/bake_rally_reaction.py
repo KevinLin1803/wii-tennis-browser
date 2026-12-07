@@ -50,6 +50,10 @@ for name, keys in poses.items():
         for f,degrees in [(0,0),(17,0),(21,15),(26,63),(29,68),(33,48),(39,16),(45,0),(78,0)]:
             ankle.rotation_quaternion=Quaternion(ankle_axis,math.radians(degrees))
             ankle.keyframe_insert('rotation_quaternion',frame=f,group=ankle.name)
+        # Vertical offset for the runtime two-bone IK, independent of lateral reach.
+        for f,offset in [(0,0),(33,0),(37,-.065),(43,-.115),(48,-.085),(54,-.025),(58,0),(78,0)]:
+            ankle['height_offset']=float(offset)
+            ankle.keyframe_insert(data_path='["height_offset"]',frame=f,group=ankle.name)
         support=rig.pose.bones['thigh.L']
         lateral=support.bone.matrix_local.to_quaternion().inverted() @ Vector((0,-1,0))
         # The opposite leg opens for the first recovery step, then gathers.
@@ -87,10 +91,12 @@ for name, keys in poses.items():
         q=support.rotation_quaternion
         recovery=2*math.atan2(Vector((q.x,q.y,q.z)).dot(lateral),q.w)
         roll=0
+        height_offset=0
         if name=='stroke':
+            height_offset=ankle["height_offset"]
             q=ankle.rotation_quaternion
             roll=2*math.atan2(Vector((q.x,q.y,q.z)).dot(ankle_axis),q.w)
-        samples.append([round(v,6) for v in (angles[0],-angles[1],rig.location.z-origin.z,bank,kick,recovery,roll)])
+        samples.append([round(v,6) for v in (angles[0],-angles[1],rig.location.z-origin.z,bank,kick,recovery,roll,height_offset)])
     data[name]=samples
     rig.location=origin
 # Volley contact is frame 18. The trailing knee stays folded through touchdown.
