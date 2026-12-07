@@ -287,6 +287,7 @@ body.opening-score .score-head img{height:14.12vh;top:-2.25vh}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/SkeletonUtils.js"></script>
+<script src="models/mii/lineup-motion.js"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -2910,35 +2911,87 @@ function lightLineup(active){
  if(courtShadowReceiver)courtShadowReceiver.visible=!active;
 }
 portraitLight.visible=false;scene.add(portraitLight);
+let lineupTime=0;
 function placeLineupLegs(m,side,scale,index,saved){
  const sk=m.model?.getObjectByName('Head')?.skeleton;
  if(!sk)return;
+ const right=new THREE.Vector3(1,0,0).applyQuaternion(camera.quaternion);right.y=0;right.normalize();
+ const depth=new THREE.Vector3().crossVectors(right,new THREE.Vector3(0,1,0));
+ const pixelScale=.318*Math.min(1,camera.aspect/(16/9))/1.75;
+ const [x,y]=lineupFeet[index];
  for(const [j,suffix] of ['R','L'].entries()){
   const thigh=sk.getBoneByName('thigh'+suffix),shin=sk.getBoneByName('shin'+suffix),shoe=sk.getBoneByName('shoe'+suffix);
-  if(!thigh||!shin||!shoe)continue;
-  const shoeWorld=shoe.getWorldQuaternion(new THREE.Quaternion());
-  const inner=(j===0)===(side<0);
-  for(const [bone,end,x,y,z] of [[thigh,shin,inner?.44:-.22,-.76,inner?.47:-.19],
-                                  [shin,shoe,inner?-.16:-.48,-.91,inner?-.34:.17]]){
-   saved.joints.push([bone,bone.quaternion.clone()]);
-   const at=bone.getWorldPosition(new THREE.Vector3());
-   const direction=new THREE.Vector3(side*x,y,z).applyQuaternion(camera.quaternion);
-   aimCourtJoint(bone,end,at.add(direction),1);
+  const geometry=m.model.getObjectByName('Tennis_shoe'+suffix)?.geometry;
+  if(!thigh||!shin||!shoe||!geometry)continue;
+  const hip=thigh.getWorldPosition(new THREE.Vector3()),oldKnee=shin.getWorldPosition(new THREE.Vector3());
+  const ankle=shoe.getWorldPosition(new THREE.Vector3());
+  const upper=hip.distanceTo(oldKnee),lower=oldKnee.distanceTo(ankle);
+  const bind=sk.boneInverses[sk.bones.indexOf(shoe)].clone().invert();
+  if(!geometry.boundingBox)geometry.computeBoundingBox();
+  const bottom=geometry.boundingBox.getCenter(new THREE.Vector3());bottom.y=geometry.boundingBox.min.y;
+  const stance=(j===0?-1:1)*(m.model.scale.x<0?-1:1);
+  const ray=new THREE.Vector3(2*(x+stance*.215*pixelScale/camera.aspect)-1,1-2*(y-.045*pixelScale),.5)
+   .unproject(camera).sub(camera.position);
+  const plant=camera.position.clone().addScaledVector(ray,(.023-camera.position.y)/ray.y);
+  const toe=right.clone().multiplyScalar(side).addScaledVector(depth,.14+stance*.14).normalize();
+  const up=new THREE.Vector3(0,1,0),across=up.clone().cross(toe);
+  // Preserve a readable shoe profile from the overhead setup camera. The
+  // oblique upper and narrower width leave every point of the sole coplanar.
+  const basis=new THREE.Matrix4().makeBasis(across.multiplyScalar(.74*scale),
+   up.addScaledVector(depth,-.55).multiplyScalar(scale),toe.multiplyScalar(scale));
+  const skin=basis.clone().setPosition(plant.clone().sub(bottom.applyMatrix4(basis)));
+  const shoeWorld=skin.clone().multiply(bind),target=new THREE.Vector3().setFromMatrixPosition(shoeWorld);
+  const axis=target.clone().sub(hip),distance=axis.length();axis.normalize();
+  // The upper body is staged facing the camera. Fit the leg segments between
+  // that hip and the actual turf, retaining a bend at full projected reach.
+  const extension=Math.max(1,distance/(.92*(upper+lower)));
+  const a=upper*extension,b=lower*extension;
+  const along=(a*a-b*b+distance*distance)/(2*distance);
+  const pole=right.clone().multiplyScalar(side*(j===0?1.25:.40)).addScaledVector(depth,.55);
+  pole.addScaledVector(axis,-pole.dot(axis)).normalize();
+  const knee=hip.clone().addScaledVector(axis,along).addScaledVector(pole,Math.sqrt(Math.max(0,a*a-along*along)));
+  saved.joints.push([thigh,thigh.quaternion.clone()],[shin,shin.quaternion.clone()]);
+  saved.shins.push([shin,shin.position.clone(),shin.matrixAutoUpdate]);
+  aimCourtJoint(thigh,shin,knee,1);shin.position.copy(thigh.worldToLocal(knee));shin.updateWorldMatrix(false,true);
+  aimCourtJoint(shin,shoe,target,1);
+  // The calf mesh ends above its ankle pivot. Match the last skin ring
+  // to the shoe opening, keeping the knee fixed during the weight shift.
+  const calf=m.model.getObjectByName('Flexible_leg'+suffix);
+  if(calf){
+   const ring=(mesh,top)=>{
+    const attr=mesh.geometry.attributes.position,center=new THREE.Vector3();
+    if(!mesh.geometry.boundingBox)mesh.geometry.computeBoundingBox();
+    const height=mesh.geometry.boundingBox[top?'max':'min'].y;
+    let count=0;
+    for(let v=0;v<attr.count;v++)if(Math.abs(attr.getY(v)-height)<.0001){
+     center.add(new THREE.Vector3().fromBufferAttribute(attr,v));count++;
+    }
+    return center.multiplyScalar(1/count).applyMatrix4(mesh.bindMatrix);
+   };
+   const mesh=m.model.getObjectByName('Tennis_shoe'+suffix);
+   const tip=calf.userData.lineupTip ||= ring(calf,false).applyMatrix4(sk.boneInverses[sk.bones.indexOf(shin)]);
+   const opening=mesh.userData.lineupOpening ||= ring(mesh,true);
+   const delta=shin.worldToLocal(opening.clone().applyMatrix4(skin)).sub(tip);
+   const stretchMatrix=new THREE.Matrix4(),lengthSq=tip.lengthSq();
+   for(let row=0;row<3;row++)for(let col=0;col<3;col++)
+    stretchMatrix.elements[col*4+row]+=delta.getComponent(row)*tip.getComponent(col)/lengthSq;
+   shin.matrix.multiply(stretchMatrix);shin.matrixAutoUpdate=false;shin.updateWorldMatrix(false,true);
   }
-  saved.joints.push([shoe,shoe.quaternion.clone()]);
-  shoe.quaternion.copy(shoe.parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(shoeWorld));
-  const foot=shoe.getWorldPosition(new THREE.Vector3());
-  foot.add(new THREE.Vector3(.035,-.045,-.02).multiplyScalar(scale).applyQuaternion(camera.quaternion));
-  const ray=foot.sub(camera.position);
+  saved.shoes.push([shoe,shoe.matrix.clone(),shoe.matrixAutoUpdate]);
+  shoe.matrixAutoUpdate=false;shoe.matrix.copy(shin.matrixWorld).invert().multiply(shoeWorld);
+  shoe.updateWorldMatrix(false,true);
   const patch=lineupContacts.children[index*2+j];
-  patch.position.copy(camera.position).addScaledVector(ray,(.036-camera.position.y)/ray.y);
-  patch.scale.set(.47*scale,.17*scale,1);patch.visible=true;
+  patch.position.copy(plant);patch.position.y=.031;
+  patch.position.addScaledVector(right,side*.04*scale);
+  patch.rotation.set(-Math.PI/2,0,-Math.atan2(right.z,right.x),'YXZ');
+  patch.scale.set(.34*scale,.14*scale,1);patch.visible=true;
  }
 }
-function poseLineup(){
+function poseLineup(dt){
  const portraits=S.state==='menu'||(S.state==='lineup'&&S.time<4.14&&!lineupPicture);
  audience.visible=!portraits;
  lightLineup(portraits);
+ if(portraits)lineupTime=(lineupTime+dt)%1;
 
  const fading=S.state==='lineup'&&S.time>=3.72&&S.time<4.14;
  lineupFade.visible=fading&&!!lineupPicture;
@@ -2953,9 +3006,12 @@ function poseLineup(){
  for(const [i,p] of players.entries()){
   const m=p.mesh,group=m.g,side=p.team===0?1:-1;
   const saved=m.lineupPose ||= {group,pos:new THREE.Vector3(),rot:new THREE.Quaternion(),scale:new THREE.Vector3(),
-   handPos:new THREE.Vector3(),mountRot:new THREE.Quaternion(),mountScale:new THREE.Vector3(),masked:[],hidden:[],shadowReceivers:[],joints:[]};
+   handPos:new THREE.Vector3(),mountRot:new THREE.Quaternion(),mountScale:new THREE.Vector3(),masked:[],hidden:[],shadowReceivers:[],joints:[],shins:[],shoes:[]};
   saved.pos.copy(group.position);saved.rot.copy(group.quaternion);saved.scale.copy(group.scale);
   lineupTransforms.push(saved);
+  const frame=lineupTime*60,first=Math.floor(frame)%60,next=(first+1)%60;
+  const channel=k=>lerp(lineupMotion[first][k],lineupMotion[next][k],frame-Math.floor(frame));
+  const sway=channel(0),bob=channel(1),wag=channel(2);
   const [x,y]=lineupFeet[i],unknown=p.team===1&&(S.state==='menu'||S.time<1.73);
   portraitPoint.set(2*x-1,1-2*y,.5).unproject(camera).sub(camera.position);
   portraitPoint.multiplyScalar((1.9-camera.position.y)/portraitPoint.y).add(camera.position);
@@ -2965,8 +3021,8 @@ function poseLineup(){
   group.position.copy(portraitPoint);
   // Counter-shift the pelvis as the chest travels toward the net. The head
   // stays above the forward foot instead of tipping the whole figure over.
-  group.position.add(portraitTarget.set(-side*(i===1?.09:.045),.038,0).multiplyScalar(scale).applyQuaternion(camera.quaternion));
-  portraitRotation.setFromEuler(new THREE.Euler(.23,side*.67,-side*.305,'ZXY')).premultiply(camera.quaternion);
+  group.position.add(portraitTarget.set(-side*(i===1?.09:.045),.038+bob,0).multiplyScalar(scale).applyQuaternion(camera.quaternion));
+  portraitRotation.setFromEuler(new THREE.Euler(.23,side*.67,-side*(.305+sway*.72),'ZXY')).premultiply(camera.quaternion);
   group.quaternion.copy(portraitRotation);
   group.scale.multiplyScalar(scale);
   if(settings.theme==='mii'){
@@ -2998,6 +3054,7 @@ function poseLineup(){
    const frontRow=i===0||i===3;
    portraitShaft.set(side*(frontRow?.70:.77),frontRow?.74:.60,.44).normalize();
    if(unknown)portraitShaft.set(-side*.43,.80,-.42).normalize();
+   portraitShaft.applyAxisAngle(new THREE.Vector3(0,0,1),-side*wag);
    portraitNormal.set(0,0,1);
    portraitAcross.crossVectors(portraitNormal,portraitShaft).normalize();
    portraitAcross.applyAxisAngle(portraitShaft,unknown?.98:side*.16);
@@ -3041,7 +3098,9 @@ function restoreLineup(){
   group.position.copy(pos);group.quaternion.copy(rot);group.scale.copy(scale);
   if(saved.head)saved.head.scale.copy(saved.headScale);
   for(const [joint,rotation] of saved.joints)joint.quaternion.copy(rotation);
-  saved.joints.length=0;
+  for(const [shin,position,auto] of saved.shins){shin.position.copy(position);shin.matrixAutoUpdate=auto;shin.updateMatrix()}
+  for(const [shoe,matrix,auto] of saved.shoes){shoe.matrixAutoUpdate=auto;shoe.matrix.copy(matrix);shoe.matrixWorldNeedsUpdate=true}
+  saved.joints.length=saved.shins.length=saved.shoes.length=0;
   if(hand)hand.position.copy(saved.handPos);
   if(mount){mount.scale.copy(saved.mountScale);mount.quaternion.copy(saved.mountRot);}
   for(const [part,material] of masked)part.material=material;
@@ -3189,7 +3248,7 @@ function animate(dt,t){
  if(ball.fastServe&&ball.live&&ball.bounces===0&&historyCount>0)streakTail.position.copy(ballAt(.038));
  drawServeStreak();
  ballM.position.copy(ball.pos);ballSh.position.set(ball.pos.x,.012,ball.pos.z);const sc=clamp(1.2-ball.pos.y*.15,.5,1.2);ballSh.scale.set(sc,sc,1);
- updateMatchCamera(dt);updateTurfFilter(dt);poseLineup();showOpeningCards();
+ updateMatchCamera(dt);updateTurfFilter(dt);poseLineup(dt);showOpeningCards();
  drawPointReactions();
  cheerAmt=Math.max(0,cheerAmt-dt*.45);updateCrowd(t);
  if(msgTimer>0){msgTimer-=dt;if(msgTimer<=0)$('msg').classList.remove('on')}
@@ -3390,6 +3449,7 @@ function togglePause(){if($('ov').hidden){S.paused=true;$('res').textContent='Pa
 $('menuBtn').onclick=()=>{if(S.choosingPositions)backFromPositions();else if(S.state!=='menu'&&S.state!=='over')togglePause()};
 $('bRes').onclick=()=>{S.paused=false;$('ov').hidden=true};
 function startGame(mode){
+ lineupTime=0;
  initAudio();settings.mode=mode;saveSettings();$('err').textContent='';
  Replay.finish(false);S.pts=[0,0];S.faults=0;Q.length=0;S.time=0;S.paused=false;S.started=true;$('res').textContent='';$('call').textContent='One game';
  updateScore();$('ov').hidden=true;setupServe();S.state='lineup';setHint('');
