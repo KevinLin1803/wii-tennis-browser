@@ -1307,10 +1307,9 @@ function animateTennis(p,dt){
   const backhand=netPrep?(impact.x-p.target.x)*rside(p)<0:sw.type==='backhand';
   const s=side(p.team),r=rside(p)*(backhand?-1:1);
   const high=clamp((impact.y-.77)/.91,0,1);
-  const takeoff=clamp((t+.024)/.25,0,1);
+  const takeoff=clamp((t+.04)/.235,0,1);
   const hop=.25*4*takeoff*(1-takeoff)*high;
-  const split=Math.sin(Math.PI*clamp((t+.006)/.24,0,1));
-  const plant=Math.sin(Math.PI*clamp((t-.125)/.19,0,1));
+  const volleyFeet=rallyPose(rallyMotion.volley,18+t*60);
   const rise=ease(clamp((t+.087)/.087,0,1)),cross=ease(clamp((t-.018)/.151,0,1));
   const gaze=rise*(1-ease(clamp(t/.11,0,1)));
   // A compact forward punch with a hop for the high intercept.
@@ -1330,14 +1329,14 @@ function animateTennis(p,dt){
    }
    bone.quaternion.slerp(joint.restRotation,.87*w);
   }
-  rotateInWorld(m.serveLegs[0].bone,new THREE.Vector3(0,0,1),rside(p)*w*(.43*split-.02));
-  rotateInWorld(m.serveLegs[2].bone,new THREE.Vector3(0,0,1),rside(p)*w*(-.40*split+.02));
-  rotateInWorld(m.serveLegs[1].bone,new THREE.Vector3(s,0,0),w*(.27*split+.46*plant));
-  rotateInWorld(m.serveLegs[3].bone,new THREE.Vector3(s,0,0),w*.20*plant);
-  m.g.updateMatrixWorld(true);
-  const shoeR=m.model.getObjectByName('shoeR'),shoeL=m.model.getObjectByName('shoeL');
-  const sole=Math.min(shoeR.getWorldPosition(new THREE.Vector3()).y,shoeL.getWorldPosition(new THREE.Vector3()).y);
-  m.g.position.y+=(.061-sole+hop)*w;
+  const trail=backhand?2:0,lead=2-trail;
+  const legScale=w*lerp(.72,1,high);
+  const sideAxis=new THREE.Vector3(0,0,r),bendAxis=new THREE.Vector3(s,0,0);
+  rotateInWorld(m.serveLegs[trail].bone,sideAxis,legScale*volleyFeet[0]);
+  rotateInWorld(m.serveLegs[lead].bone,sideAxis,legScale*volleyFeet[1]);
+  rotateInWorld(m.serveLegs[trail+1].bone,bendAxis,legScale*volleyFeet[2]);
+  rotateInWorld(m.serveLegs[lead+1].bone,bendAxis,legScale*volleyFeet[3]);
+  m.g.position.y+=(hop-lowestSole(m))*w;
   m.g.updateMatrixWorld(true);
   const hand=m.handBone,parent=hand.parent,strings=m.model.userData.strings;
   const wrist=hand.getWorldPosition(new THREE.Vector3()),bed=strings.getWorldPosition(new THREE.Vector3());

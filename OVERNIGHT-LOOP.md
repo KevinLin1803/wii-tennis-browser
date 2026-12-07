@@ -440,3 +440,7 @@ Weekly gauge read 89% at both ends of this pass. Accept. At +16 to +20 frames th
 ## Pass 40 – Plant the support foot through traveling turns
 
 Weekly usage 89% to 90%. Accept. The independent reviewer measured median near-ground shoe drift of 55.1 cm before and 1.55 cm after, over 84 and 74 traveling pivot stance intervals in 2,000 gameplay frames. The 90th percentile fell from 69 to 8 cm. Ordinary running stance measurements matched the prior version. The seeded 4–0 match again retained all 78 contacts and four replays. [Pip's traveling turn, previous above and updated below](evidence/overnight/40-turn/pivot.mp4).
+
+## Pass 41 – Volley landing
+
+Weekly usage 90% to 91%. Accept the landing. The Blender-authored scissor transfers weight to the lead shoe while the trailing knee stays bent through frames +16 to +20 on both reviewed volleys. The reviewer identified insufficient shoe separation four frames after contact compared with CFgqSekt-SA at 54.983 s. The seeded full-game timeline passed. [Volley comparison](evidence/overnight/41-volley/volley.mp4), [front and back in Blender](evidence/overnight/41-volley/front-back.mp4).

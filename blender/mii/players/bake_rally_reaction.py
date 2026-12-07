@@ -81,6 +81,34 @@ for name, keys in poses.items():
         samples.append([round(v,6) for v in (angles[0],-angles[1],rig.location.z-origin.z,bank,kick,recovery)])
     data[name]=samples
     rig.location=origin
+# Volley contact is frame 18. The trailing knee stays folded through touchdown.
+rig.animation_data_clear()
+volley_channels = [('thigh.R',(0,-1,0)),('thigh.L',(0,-1,0)),
+                   ('shin.R',(1,0,0)),('shin.L',(1,0,0))]
+volley_keys = [(0,0,0,0,0),(10,10,-6,10,4),(16,2,-2,5,2),
+               (18,4,-3,8,2),(22,34,-21,34,8),(26,29,-19,52,7),
+               (30,19,-10,54,3),(36,12,-5,43,2),(42,5,-3,19,1),
+               (49,0,0,0,0)]
+for frame,*angles in volley_keys:
+    for (bone_name,axis),angle in zip(volley_channels,angles):
+        bone=rig.pose.bones[bone_name]
+        local=bone.bone.matrix_local.to_quaternion().inverted() @ Vector(axis)
+        bone.rotation_quaternion=Quaternion(local,math.radians(angle))
+        bone.keyframe_insert('rotation_quaternion',frame=frame,group=bone_name)
+action=rig.animation_data.action
+action.name='Volley scissor'
+action.use_fake_user=True
+samples=[]
+for frame in range(volley_keys[-1][0]+1):
+    scene.frame_set(frame)
+    angles=[]
+    for bone_name,axis in volley_channels:
+        bone=rig.pose.bones[bone_name]
+        local=bone.bone.matrix_local.to_quaternion().inverted() @ Vector(axis)
+        q=bone.rotation_quaternion
+        angles.append(round(2*math.atan2(Vector((q.x,q.y,q.z)).dot(local),q.w),6))
+    samples.append(angles)
+data['volley']=samples
 output.write_text('const rallyMotion = '+json.dumps(data,separators=(',',':'))+';\n')
 scene.frame_start=0
 scene.frame_end=78
