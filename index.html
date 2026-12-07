@@ -797,6 +797,17 @@ function aimCourtJoint(bone,end,worldPoint,blend){
  bone.quaternion.slerp(aim,blend);
  bone.updateWorldMatrix(false,true);
 }
+function placeCourtAnkle(thigh,shin,shoe,ankle,pole,weight){
+  const hip=thigh.getWorldPosition(new THREE.Vector3()),knee=shin.getWorldPosition(new THREE.Vector3());
+  const upper=hip.distanceTo(knee),lower=knee.distanceTo(shoe.getWorldPosition(new THREE.Vector3()));
+  const axis=ankle.clone().sub(hip),dist=clamp(axis.length(),Math.abs(upper-lower)+.0001,upper+lower-.0001);
+  axis.normalize();
+  pole.addScaledVector(axis,-pole.dot(axis)).normalize();
+  const along=(upper*upper-lower*lower+dist*dist)/(2*dist);
+  const kneeGoal=hip.clone().addScaledVector(axis,along).addScaledVector(pole,Math.sqrt(Math.max(0,upper*upper-along*along)));
+  aimCourtJoint(thigh,shin,kneeGoal,weight);
+  aimCourtJoint(shin,shoe,ankle,weight);
+}
 function applyCourtFootwork(p,g,weight,pivotBlend){
  // A traveling turn keeps its stance foot planted on the court.
  const pivotWeight=g.pivot?pivotBlend*(1-ease(clamp((g.speed-.12)/.65,0,1))):0;
@@ -845,16 +856,8 @@ function applyCourtFootwork(p,g,weight,pivotBlend){
    ankle.lerp(pivotAnkle,pivotWeight);
   }
   foot.planted=stance;
-  const hip=thigh.getWorldPosition(new THREE.Vector3()),knee=shin.getWorldPosition(new THREE.Vector3());
-  const upper=hip.distanceTo(knee),lower=knee.distanceTo(shoe.getWorldPosition(new THREE.Vector3()));
-  const axis=ankle.clone().sub(hip),dist=clamp(axis.length(),Math.abs(upper-lower)+.0001,upper+lower-.0001);
-  axis.normalize();
   const pole=new THREE.Vector3(dir.x*.55,0,-side(p.team)+dir.z*.45);
-  pole.addScaledVector(axis,-pole.dot(axis)).normalize();
-  const along=(upper*upper-lower*lower+dist*dist)/(2*dist);
-  const kneeGoal=hip.clone().addScaledVector(axis,along).addScaledVector(pole,Math.sqrt(Math.max(0,upper*upper-along*along)));
-  aimCourtJoint(thigh,shin,kneeGoal,weight);
-  aimCourtJoint(shin,shoe,ankle,weight);
+  placeCourtAnkle(thigh,shin,shoe,ankle,pole,weight);
   // Keep a level sole in stance; flex the foot only while it clears the court.
   const bindWorld=m.model.matrixWorld.clone().multiply(foot.bind);
   const roll=new THREE.Matrix4().makeRotationAxis(new THREE.Vector3(dir.z,0,-dir.x),stance||g.pivot?0:-.52*Math.sin(2*Math.PI*u));
@@ -908,7 +911,7 @@ function keepGripInReach(m){
  m.g.position.x+=dx*excess;m.g.position.z+=dz*excess;
  m.g.updateMatrixWorld(true);hand.position.copy(parent.worldToLocal(grip));
 }
-function lowestSole(m){
+function lowestSole(m,shoe){
   if(!m.soleProbes)m.soleProbes=['Tennis_shoeL','Tennis_shoeR'].map(name=>{
    const shoe=m.model.getObjectByName(name),a=shoe.geometry.attributes,idx=a.skinIndex.getX(0);
    const points=[];
@@ -918,6 +921,7 @@ function lowestSole(m){
   m.g.updateMatrixWorld(true);
   let low=Infinity;
   for(const probe of m.soleProbes){
+   if(shoe&&probe.bone!==shoe)continue;
    const e=probe.bone.matrixWorld.elements;
    for(const v of probe.points)low=Math.min(low,e[1]*v.x+e[5]*v.y+e[9]*v.z+e[13]);
   }
@@ -1007,12 +1011,13 @@ function animateTennis(p,dt){
   const phase=regularPrep?-groundTime:sw.t;
   if(regularPrep&&!m.groundBlend&&m.visibleGrip){
    m.groundBlend={grip:m.visibleGrip,remaining:groundTime};
+   m.approachRoll=lerp(.65,1,clamp(gait.speed/2.5,0,1));
   }
   playTennis(m,name,name,{rate:0,fade:regularPrep?.15:0});
   const duration=m.action.getClip().duration;
   m.action.time=Math.min(duration,contactFrameTime+phase);
   m.mixer.update(dt);
-  const [coil,bend,,bank,kick,recovery]=rallyPose(rallyMotion.stroke,33+phase*60);
+  const [coil,bend,,bank,kick,recovery,roll]=rallyPose(rallyMotion.stroke,33+phase*60);
   const torso=m.trunk ||= m.model.getObjectByName('torso');
   m.trunkRest=torso.quaternion.clone();
   rotateInWorld(torso,new THREE.Vector3(0,1,0),coil*(backhand?-1:1)*p.hand);
@@ -1073,6 +1078,24 @@ function animateTennis(p,dt){
    const free=(i===0)!==backhand;
    const angle=Math.atan2(normal.x,normal.y);
    rotateInWorld(foot.bone,new THREE.Vector3(0,0,1),angle*ankleWeight*(free?.52:.90));
+   if(free)rotateInWorld(foot.bone,new THREE.Vector3(1,0,0),-side(p.team)*roll*(m.approachRoll??1));
+  }
+  if(regularPrep&&phase>-.34){
+   const stance=ease(clamp((phase+.34)/.14,0,1))*(1-ease(clamp((phase+.115)/.115,0,1)));
+   for(const [i,foot] of m.strokeFeet.entries()){
+    const shoe=foot.bone,free=(i===0)!==backhand;
+    const height=lowestSole(m,shoe);
+    const rise=free?Math.max(0,.008-height):-height*stance;
+    if(Math.abs(rise)<.001)continue;
+    const thigh=m.serveLegs[i*2].bone,shin=m.serveLegs[i*2+1].bone;
+    const ankle=shoe.getWorldPosition(new THREE.Vector3()),shoeWorld=shoe.matrixWorld.clone();
+    const pole=shin.getWorldPosition(new THREE.Vector3()).sub(thigh.getWorldPosition(new THREE.Vector3()));
+    ankle.y+=rise;
+    placeCourtAnkle(thigh,shin,shoe,ankle,pole,1);
+    // Keep the authored heel roll as the knee accommodates the turf.
+    const local=shoe.parent.matrixWorld.clone().invert().multiply(shoeWorld);
+    local.decompose(new THREE.Vector3(),shoe.quaternion,new THREE.Vector3());
+   }
   }
   if(!regularPrep&&phase>.08&&phase<.48){
    // Bring the support shoe down from the hop before the other leg gathers.

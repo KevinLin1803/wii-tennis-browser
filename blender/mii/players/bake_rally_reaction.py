@@ -22,6 +22,8 @@ channels = [('torso',(0,0,1)),('thigh.R',(1,0,0)),('thigh.L',(1,0,0)),
             ('shin.R',(1,0,0)),('shin.L',(1,0,0))]
 # Abduction at the free hip during the approach, strike and recovery.
 free_hip_keys = {0:0,12:18,21:25,28:28,33:41,40:43,50:29,64:13,78:0}
+# Extra abduction carries the free shoe outward through the last approach step.
+approach_hip = {21:24,28:32}
 data = {}
 for name, keys in poses.items():
     rig.animation_data_clear()
@@ -37,11 +39,17 @@ for name, keys in poses.items():
                 bone.rotation_quaternion = Quaternion(bank,math.radians(.92*yaw)) @ bone.rotation_quaternion
             if bone_name=='thigh.R' and name=='stroke':
                 lateral=bone.bone.matrix_local.to_quaternion().inverted() @ Vector((0,-1,0))
-                bone.rotation_quaternion = Quaternion(lateral,math.radians(free_hip_keys[frame])) @ bone.rotation_quaternion
+                bone.rotation_quaternion = Quaternion(lateral,math.radians(free_hip_keys[frame]+approach_hip.get(frame,0))) @ bone.rotation_quaternion
             bone.keyframe_insert('rotation_quaternion',frame=frame,group=bone_name)
         rig.location.z=origin.z+lift
         rig.keyframe_insert('location',frame=frame)
     if name=='stroke':
+        # Roll the outside shoe through the final step before racket contact.
+        ankle=rig.pose.bones['shoe.R']
+        ankle_axis=ankle.bone.matrix_local.to_quaternion().inverted() @ Vector((1,0,0))
+        for f,degrees in [(0,0),(17,0),(21,15),(26,63),(29,68),(33,48),(39,16),(45,0),(78,0)]:
+            ankle.rotation_quaternion=Quaternion(ankle_axis,math.radians(degrees))
+            ankle.keyframe_insert('rotation_quaternion',frame=f,group=ankle.name)
         support=rig.pose.bones['thigh.L']
         lateral=support.bone.matrix_local.to_quaternion().inverted() @ Vector((0,-1,0))
         # The opposite leg opens for the first recovery step, then gathers.
@@ -78,7 +86,11 @@ for name, keys in poses.items():
         lateral=support.bone.matrix_local.to_quaternion().inverted() @ Vector((0,-1,0))
         q=support.rotation_quaternion
         recovery=2*math.atan2(Vector((q.x,q.y,q.z)).dot(lateral),q.w)
-        samples.append([round(v,6) for v in (angles[0],-angles[1],rig.location.z-origin.z,bank,kick,recovery)])
+        roll=0
+        if name=='stroke':
+            q=ankle.rotation_quaternion
+            roll=2*math.atan2(Vector((q.x,q.y,q.z)).dot(ankle_axis),q.w)
+        samples.append([round(v,6) for v in (angles[0],-angles[1],rig.location.z-origin.z,bank,kick,recovery,roll)])
     data[name]=samples
     rig.location=origin
 # Volley contact is frame 18. The trailing knee stays folded through touchdown.

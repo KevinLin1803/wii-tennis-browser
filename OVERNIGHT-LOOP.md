@@ -452,3 +452,7 @@ Weekly usage 91% at both readings. Accept. The turning footwork had blended over
 ## Pass 43 – Isolated heel roll (rejected)
 
 Weekly usage 91% at both readings. The forehand and backhand showed the correct underside of the outside shoe before impact. Measuring the deformed shoe vertices revealed 3.5 cm of turf penetration on both wings, despite clean silhouettes in the recording. The reviewer agreed to reject this version. The 4–0 match passed. [Trial](evidence/overnight/43-heel/both-wings.mp4).
+
+## Pass 44 – Carry the approach heel with the thigh and knee
+
+Weekly usage 92% at both readings. Accept. At six frames before contact, the free shoe cleared the court by 5.0–5.2 cm, with the opposing sole 0.5–1.1 cm above the court. At nine frames before impact, the projected stance grew from 20 to 32 px on forehand and 18 to 26 px on backhand. The reviewer confirmed the heel rolls outward on both sides without disturbing the torso. The full 4–0 game passed. [Both wings](evidence/overnight/44-approach/both-wings.mp4).
