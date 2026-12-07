@@ -444,3 +444,7 @@ Weekly usage 89% to 90%. Accept. The independent reviewer measured median near-g
 ## Pass 41 – Volley landing
 
 Weekly usage 90% to 91%. Accept the landing. The Blender-authored scissor transfers weight to the lead shoe while the trailing knee stays bent through frames +16 to +20 on both reviewed volleys. The reviewer identified insufficient shoe separation four frames after contact compared with CFgqSekt-SA at 54.983 s. The seeded full-game timeline passed. [Volley comparison](evidence/overnight/41-volley/volley.mp4), [front and back in Blender](evidence/overnight/41-volley/front-back.mp4).
+
+## Pass 42 – Open the volley stance at impact
+
+Weekly usage 91% at both readings. Accept. The turning footwork had blended over the Blender volley as Pip slowed down. Corrected that blend and passed separate world axes to the two legs. Four frames after contact the shoes now span 20 and 22 pixels on the two reviewed volleys, up from 7 and 6.5. Separate review confirmed an airborne scissor followed by a one-shoe landing. The 4–0 game passed, as did a 2,501-frame left-hand/net-position smoke test of both shoes on every player. [Reference and game](evidence/overnight/42-contact/volley.mp4).
