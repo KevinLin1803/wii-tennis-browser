@@ -350,3 +350,11 @@ Usage 44% → 44%. A 00:22.247 and 00:42.950 and the same lighting sweep as pass
 
 ## Stop summary – face textures and lighting
 The requested texture and lighting consistency check passed. All four exported heads use 1024 × 1024 base-colour textures, 0.38 diffuse RGB factors and 0.5 emissive RGB factors. Moving the same light across the four models verifies that cheek and nose shading follows it. Two local passes accepted; the first sharp render with banded cheeks was revised before acceptance. Weekly usage closed at 44%. Remaining likeness differences in A 00:22.247 and 00:42.950 include the shape of Pip’s upper lids, Tess’s bob and the depth of Rook’s fringe. The source portraits constrain these silhouettes more reliably from the front than in profile.
+
+## Pass 29 – Opening lineup, flyover and first serve
+
+Compared CFgqSekt-SA 00:38–00:48 against a deterministic opening with Matt and the three approved guest heads. Weekly usage 46% → 55%. The original camera changes from a lineup to a moving court view. The old build had different court grain, camera poses, player kit, name cards and server presentation. Implemented the lineup/reveal, recorded camera path, textured grass/runoff, roster cards and revised service carry. Preserved actual player names, skill setting and input-controlled service. Review scores are scoped visual judgements, not percentages of identical pixels.
+
+Court and cards each passed at 96.4/100. The full-window Mii review scored 89.9, primarily because the net players and server recover on different paths. The stadium still scored 94.9 on the previous iteration. Accepted the gameplay checkpoint as a visible improvement. The four-way target remains open. The keyboard playthrough reached 4–1 in 5,997 frames, 99.95 s, with five completed replays, 66 measured contacts, one wide return and zero captured errors.
+
+[Ten-second comparison](evidence/overnight/29-opening/checkpoint-comparison.mp4) · [Reference / before / current](evidence/overnight/29-opening/checkpoint.jpg) · [Full regression](evidence/overnight/29-opening/checkpoint-game.mp4) · [Court](evidence/overnight/29-opening/court-review.md) · [Player descriptions](evidence/overnight/29-opening/descriptions-review.md) · [Mii motion](evidence/overnight/29-opening/mii-checkpoint.md)

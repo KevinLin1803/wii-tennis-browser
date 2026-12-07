@@ -96,10 +96,53 @@ body.live-rally:not(:has(#replay.on)) .score{opacity:0;pointer-events:none}
 #replay{left:0;top:auto;bottom:15px;transform:none;border:0;border-top:3px solid #bf342e;border-radius:0;
  background:rgba(29,32,33,.84);font:italic 700 14px/1.4 Arial,sans-serif;text-transform:none;letter-spacing:.04em;padding:1px 20px 2px 29px}
 #replay::before{content:'››';left:9px;top:2px;background:none;color:#ed6960;width:auto;height:auto;margin:0;animation:none}
+#openingCards{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:2;font:500 clamp(10px,min(2vw,3.8vh),22px)/1.12 Arial,sans-serif;color:white;text-align:center}
+#openingCards[hidden],.intro-card[hidden],.mystery[hidden],#serverTag[hidden],#startWord[hidden]{display:none}
+.intro-card,.mystery,#serverTag{position:absolute;transform:translate(-50%,-100%)}
+.intro-card{width:min(24vw,43vh);border-radius:.38em;overflow:visible;filter:drop-shadow(0 1px 1px #243019);text-shadow:0 1px 2px #222}
+.intro-card span{display:block;padding:.1em .25em;background:rgba(37,49,20,.82);border-radius:.35em .35em 0 0;border-bottom:1px solid #cad0a4}
+.intro-card small{display:block;font:inherit;background:#008cdb;border-radius:0 0 .35em .35em;padding:.10em .25em}
+.intro-card.away small{background:#adab97}
+.roster-lights{position:absolute;bottom:100%;left:0;padding:.22em .27em;border-radius:.28em .28em 0 0;background:#344124d9;display:flex;gap:.22em}
+.away .roster-lights{display:none}.roster-lights b{width:.40em;height:.48em;background:#87917f}.roster-lights b:first-child{background:#03e1ed}
+.intro-card img{display:none}
+#openingCards.serving .intro-card{width:min(20vw,36vh);font-size:.8em}
+#openingCards.serving .intro-card small{height:.6em;font-size:inherit;padding:0;color:transparent}
+#openingCards.serving .intro-card img{display:block;position:absolute;bottom:0;left:0;width:25%;height:190%;object-fit:contain;filter:drop-shadow(0 0 2px #28392e)}
+#openingCards.serving .roster-lights{display:none}
+.mystery{font:bold min(11vw,19vh)/1 Arial,sans-serif;color:#ffb400;-webkit-text-stroke:.075em #18192d;paint-order:stroke fill;filter:drop-shadow(0 .045em 0 #141520);transform:translate(-50%,-50%)}
+#startWord{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font:bold min(7vw,13vh)/1 Arial,sans-serif;color:#119996;-webkit-text-stroke:.10em white;paint-order:stroke fill;filter:drop-shadow(0 2px 2px #33584d)}
+#serverTag{padding:.08em .8em;background:#fbff10;border:2px solid #242611;border-radius:.35em;color:#15180d;font-weight:bold;letter-spacing:.08em}
+#serverTag::after{content:'';position:absolute;top:100%;left:50%;margin-left:-.46em;border-left:.46em solid transparent;border-right:.46em solid transparent;border-top:.55em solid #fbff10;filter:drop-shadow(0 2px 0 #222)}
+body.opening-lineup .score,body.opening-sequence #hint{visibility:hidden}
+body.opening-sequence #menuBtn:not(:focus-visible):not(:hover){opacity:0}
+body.opening-sequence:not(.opening-lineup) .score{top:9.6%;width:min(39vw,69vh);height:min(4.3vw,7.5vh);justify-content:space-evenly}
+body.opening-sequence .score-team img{height:min(5vw,9vh);width:min(4vw,7vh)}
+
+.mystery{width:min(8.6vw,15.3vh);height:auto}
+.reveal-flash{position:absolute;width:min(17vw,30vh);height:auto;transform:translate(-50%,-50%)}
+.reveal-flash[hidden]{display:none}
+#openingCards.serving .intro-card span{padding-left:15%}
+body.opening-sequence .score .pts{font-weight:500}
+body.opening-sequence .score .pts[data-love="true"]::before{content:'0'}
+#openingCards{font-weight:400}
+.intro-card span,.intro-card small{text-shadow:0 1px 1px #333}
+.intro-card small{background:#008cf6}
+.intro-face{display:none}
+#openingCards.serving .intro-face{position:absolute;display:block;overflow:hidden;bottom:0;left:0;width:25%;height:174%;border-radius:49% 49% 35% 35%;border:2px solid #008ed0;background:#588da8;box-sizing:border-box}
+#openingCards.serving .away .intro-face{border-color:#afa994;background:#aaa58e}
+#openingCards.serving .intro-face img{position:absolute;width:150%;height:154%;max-width:none;left:-25%;top:-19%;object-fit:fill;filter:none}
+#openingCards.serving .intro-card span{padding-left:22%;padding-top:.22em;padding-bottom:.22em}
+#openingCards.serving .intro-card:not(.away) .roster-lights{display:flex;bottom:0;left:50%;padding:0;height:.6em;align-items:center;background:none;border-radius:0;gap:.20em}
+#openingCards.serving .roster-lights b{width:.40em;height:.50em;background:#245376}
+#openingCards.serving .roster-lights b:first-child{background:#02daec}
+#serverTag::after{top:calc(100% + 1.5vh)}
+#serverTag{margin-top:-1.5vh;box-sizing:border-box;width:min(13vw,23.2vh);padding:.04em 0;font-size:1.07em;letter-spacing:.11em}
 </style>
 </head>
 <body>
 <div id="game"></div>
+<div id="openingCards" hidden><div id="startWord" hidden>Start</div><div id="serverTag" hidden>Server</div></div>
 
 <div class="score" aria-label="Match score">
   <div class="score-team" aria-label="You and Pip"><img alt="You"><img alt="Pip"><span class="srv" id="srv0"></span><span class="pts" id="p0">0</span></div>
@@ -178,7 +221,7 @@ renderer.setPixelRatio(Math.min(devicePixelRatio,2));
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 $('game').appendChild(renderer.domElement);
 const scene=new THREE.Scene();
-const camera=new THREE.PerspectiveCamera(30.4,1,0.1,250);camera.position.set(0,6.53,23.4); // start in place, so the camera's ease-back doesn't swoop in from the origin
+const camera=new THREE.PerspectiveCamera(31.6,1,0.1,250);camera.position.set(0,6.53,23.4); // start in place, so the camera's ease-back doesn't swoop in from the origin
 function resize(){renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()}
 addEventListener('resize',resize);resize();
 
@@ -214,8 +257,8 @@ function grassTexture(greens=['#80A150','#8DAE5F']){
 flat(260,260,0x5a8b42,0,0,0);
 const grass=flat(19,38,0xffffff,0,.003,0);
 grass.material.map=grassTexture();
-const lineM=new THREE.MeshBasicMaterial({color:0xfffdf4,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
-const LW=.06, baselineWidth=.17, serviceLineWidth=.105;
+const lineM=new THREE.MeshBasicMaterial({color:0xfaffc6,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
+const LW=.088, baselineWidth=.185, serviceLineWidth=.113;
 function line(x1,z1,x2,z2){
  const alongCourt=x1===x2;
  const baseline=!alongCourt && Math.abs(z1)===HL;
@@ -552,6 +595,8 @@ function dressMiiHead(model,id){
   };
  }
 }
+// Match kit swatches from the 0:41 lineup under the club lights.
+const presentationShirts={You:0x953723,Pip:0x953723,Rook:0xb9a62a,Tess:0x2c4670};
 function buildTennisPlayer(o,tpl){
  const rosterModel=settings.theme==='mii'&&playerModels[o.name];
  const g=new THREE.Group(),model=THREE.SkeletonUtils.clone(rosterModel||tpl.scene);
@@ -562,6 +607,9 @@ function buildTennisPlayer(o,tpl){
   n.castShadow=true;
   const colour=n.name.startsWith('Floating_hand')?o.skin:colours[n.name];
   if(colour!==undefined&&(!rosterModel||n.name.startsWith('Racket'))){n.material=n.material.clone();n.material.color.setHex(colour)}
+  if(rosterModel&&['Tennis_shirt','Collar'].includes(n.name)){
+   n.material=n.material.clone();n.material.color.setHex(presentationShirts[o.name]);
+  }
  });
  if(settings.theme==='monkey') addMonkeyAppearance(model,o);
  else if(!rosterModel)dressMiiHead(model,playerFaces[o.name]);
@@ -867,7 +915,7 @@ function animateTennis(p,dt){
   const reverse=motionClip==='LateralRecovery'?(p.moveX*side(p.team)*p.hand>0):(p.moveZ*side(p.team)>0);
   m.action.time=(reverse?1-gait.phase:gait.phase)*m.action.getClip().duration;
  }
- const swingBlend=sw?ease(clamp((sw.t-(sw.serviceMotion?.79:sw.volley?.36:sw.wide?.42:.32))/.17,0,1)):1;
+ const swingBlend=sw?ease(clamp((sw.t-(sw.serviceMotion?.48:sw.volley?.36:sw.wide?.42:.32))/.17,0,1)):1;
  const incomingBlend=sw?1:ease(clamp(Math.min(untilContact,netTime)/.12,0,1));
  m.gaitResume=Math.min(.18,(m.gaitResume??.18)+dt);
  const gaitWeight=tossing||readyServe||landing||launch?0:gait.weight*swingBlend*incomingBlend*ease(m.gaitResume/.18);
@@ -1141,9 +1189,14 @@ function animateTennis(p,dt){
   while(k<path.length-1 && phase>path[k][0])k++;
   const prev=path[k-1],next=path[k],mix=clamp((phase-prev[0])/(next[0]-prev[0]),0,1);
   const value=i=>lerp(prev[i],next[i],mix);
-  const aim=new THREE.Vector3(p.hand*value(4),value(5),value(6)).normalize();
+  // At rest the racket crosses in front of the shirt. Turn the rim down
+  // beside the dominant thigh as the ball leaves the free hand.
+  const carry=settings.theme==='mii'?1-ease(clamp(phase/.21,0,1)):0;
+  const aim=new THREE.Vector3(p.hand*lerp(value(4),-.64,carry),
+   lerp(value(5),.74,carry),lerp(value(6),-.19,carry)).normalize();
   const pivot=hand.getWorldPosition(new THREE.Vector3());
-  const desired=new THREE.Vector3(p.pos.x+p.hand*value(1),value(2)+m.g.position.y,m.g.position.z+value(3));
+  const desired=new THREE.Vector3(p.pos.x+p.hand*lerp(value(1),-.09,carry),
+   lerp(value(2),.82,carry)+m.g.position.y,m.g.position.z+lerp(value(3),-.29,carry));
   hand.position.add(parent.worldToLocal(desired.clone()).sub(parent.worldToLocal(pivot.clone())));
   m.g.updateMatrixWorld(true);
   hand.getWorldPosition(pivot);
@@ -1156,7 +1209,7 @@ function animateTennis(p,dt){
  if(sw?.followPath){
   const t=sw.t-dt,hand=m.handBone,parent=hand.parent;
   const arc=1-Math.pow(1-clamp(t/.38,0,1),1.65);
-  const blend=1-ease(clamp((t-.88)/.18,0,1));
+  const blend=sw.serviceMotion?1:1-ease(clamp((t-.88)/.18,0,1));
   m.g.updateMatrixWorld(true);
   const target=sw.followPath.getPoint(arc).add(m.g.position);
   hand.position.lerp(parent.worldToLocal(target),blend);
@@ -1212,6 +1265,10 @@ function animateTennis(p,dt){
    sw.followAim=new THREE.CatmullRomCurve3([sw.impact.clone().sub(hand).normalize(),v(-.30,.67,-.68),v(-.85,.13,-.45),v(-.86,.25,-.40),v(-.98,.07,-.16)]);
    sw.followPath=new THREE.CatmullRomCurve3([hand.sub(m.g.position),v(.12,1.65,-.46),v(-.13,1.18,-.45),v(-.27,.94,-.31),v(-.19,.83,-.21)]);
   }
+ }
+ if(sw?.serviceMotion&&!p.swing){
+  m.g.updateMatrixWorld(true);
+  m.racketCarry=trunk.matrixWorld.clone().invert().multiply(m.handBone.matrixWorld);
  }
  // Carry the completed stroke in chest space as the player turns and runs.
  const carry=m.racketCarry;
@@ -1284,7 +1341,7 @@ function loadTennis(){
   })),
   Promise.all(players.map(async player=>{
    try{
-    const asset=await loader.loadAsync('models/mii/players/'+player.name+'.glb?v=faceRelief28');
+    const asset=await loader.loadAsync('models/mii/players/'+player.name+'.glb?v=guestHeads29');
     // The canvas displays linear values directly. Preserve the authored portrait colours.
     asset.scene.traverse(part=>{if(part.isMesh&&part.material.map){
      part.material.map.encoding=THREE.LinearEncoding;
@@ -1336,7 +1393,7 @@ let miiCrowdHeads;
 function applyTheme(){
  const monkey=settings.theme==='monkey';
  document.querySelectorAll('.score-team img').forEach((img,i)=>{
-  img.src='models/score-faces/'+(monkey?'monkey':'mii')+i+(monkey?'.png':'.png?v=faceRelief28');
+  img.src='models/score-faces/'+(monkey?'monkey':'mii')+i+(monkey?'.png':'.png?v=guestHeads29');
  });
  monkeyScenery.forEach(n=>n.visible=monkey);
  if(miiCrowdHeads)miiCrowdHeads.visible=!monkey;
@@ -1349,13 +1406,13 @@ function applyTheme(){
  document.title=monkey?'Monkey Sports Tennis':'Mii Tennis';
 }
 async function installVenue(){
- const runoff=await new THREE.TextureLoader().loadAsync('models/court-outer.png');
+ const runoff=await new THREE.TextureLoader().loadAsync('models/court-runoff.webp');
  runoff.wrapS=runoff.wrapT=THREE.RepeatWrapping;
  runoff.anisotropy=renderer.capabilities.getMaxAnisotropy();
  const court=await importedAsset('court');
- const inbounds=await new THREE.TextureLoader().loadAsync('models/court-inner-wide.png').catch(()=>grassTexture());
+ const inbounds=await new THREE.TextureLoader().loadAsync('models/court-grass.webp').catch(()=>grassTexture());
  inbounds.wrapS=inbounds.wrapT=THREE.RepeatWrapping;
- inbounds.repeat.set(2,13);
+
  inbounds.anisotropy=renderer.capabilities.getMaxAnisotropy();
  const turf=new THREE.Mesh(new THREE.PlaneGeometry(HW*2,HL*2),
   new THREE.MeshBasicMaterial({map:inbounds}));
@@ -1366,7 +1423,17 @@ async function installVenue(){
   const archiveNet=await importedAsset('net');
   const net=new THREE.Group();
   archiveNet.traverse(part=>{
-   if(!part.isMesh||part.material.name==='tns_S_net')return;
+   if(!part.isMesh)return;
+   if(part.material.name==='tns_S_net'){
+    // The archive contains the actual projected mesh pattern under the net.
+    // The reference light throws it diagonally towards the far sideline.
+    const material=part.material;
+    material.skinning=false;material.transparent=true;material.alphaTest=.01;
+    material.depthWrite=false;material.opacity=.53;
+    const shadow=new THREE.Mesh(part.geometry,material);
+    shadow.rotation.y=Math.PI;shadow.position.y=.00065;
+    net.add(shadow);return;
+   }
    const geometry=part.geometry.clone(),pos=geometry.attributes.position;
    // Level the archived tape against the same plane used by the collision test.
    for(let i=0;i<pos.count;i++){
@@ -1376,15 +1443,17 @@ async function installVenue(){
    }
    geometry.computeBoundingSphere();
    const material=part.material;material.skinning=false;
-   if(material.name==='tns_gallery_a'&&material.map){
-     // The distant crowd in the source resolves into broad patches of light clothing.
-     const source=material.map.image,canvas=document.createElement('canvas');
-     canvas.width=source.width;canvas.height=source.height;
-     const ctx=canvas.getContext('2d');ctx.filter='blur(3px)';ctx.drawImage(source,0,0);
-     material.map=material.map.clone();material.map.image=canvas;material.map.needsUpdate=true;
-    }
-    if(material.map)material.map.anisotropy=renderer.capabilities.getMaxAnisotropy();
-   if(material.name==='tns_net_a'){material.alphaTest=.02;material.transparent=true;material.depthWrite=false}
+   // These are painted display colours. The game's linear canvas would otherwise
+   // apply the archive's sRGB decode without the matching output transform.
+   if(material.map){
+    material.map.encoding=THREE.LinearEncoding;
+    material.map.anisotropy=renderer.capabilities.getMaxAnisotropy();
+    material.map.needsUpdate=true;
+   }
+   if(material.name==='tns_net_a'){
+    material.alphaTest=.02;material.transparent=true;material.depthWrite=false;
+    material.color.setRGB(.84,1,.90);
+   }
    net.add(new THREE.Mesh(geometry,material));
   });
   net.scale.setScalar(10);net.rotation.y=Math.PI/2;scene.add(net);courtNet.visible=false;
@@ -1394,6 +1463,9 @@ async function installVenue(){
   let wallMaterial;
   asset.traverse(n=>{if(n.isMesh && n.material.name==='tns_WALL_a9')wallMaterial=n.material});
   asset.traverse(n=>{
+   // The original opening serves toward the glass clubhouse at the opposite end
+   // of the archive. Keep the playing surface in its existing world coordinates.
+   if(n.isMesh && !/^tns_(IN_|OUT_)/.test(n.material.name))n.geometry.rotateY(Math.PI);
    if(n.isMesh && n.material.name==='tns_logo_d'){
     // The logo panels are inset pieces of the wall itself. Resurface their existing faces.
     const wallGeometry=n.geometry.clone(),pos=wallGeometry.attributes.position,uv=wallGeometry.attributes.uv;
@@ -1403,25 +1475,24 @@ async function installVenue(){
     }
     miiSigns.push({mesh:n,wallGeometry,wallMaterial,signGeometry:n.geometry,signMaterial:n.material});
    }
-   if(n.isMesh && (n.material.name==='tns_IN_e1a' || n.material.name==='tns_logo_d' || /^tns_S_(tree|a)$/.test(n.material.name)))n.visible=false;
+   if(n.isMesh && (n.material.name==='tns_IN_e1a' || n.material.name==='tns_logo_d' || n.material.name==='tns_S_tree'))n.visible=false;
+   if(n.isMesh && n.material.name==='tns_S_a'){
+    // The archive carries soft contact shadows along the outside wall and under
+    // the gallery. Its black texture encodes the penumbra in the alpha channel.
+    const shade=n.material;shade.transparent=true;shade.depthWrite=false;shade.alphaTest=0;shade.opacity=.40;
+   }
    if(n.isMesh && /^tns_(gallery|WALL|tree|logo|window)/.test(n.material.name)){
     const material=n.material;
-    if(material.name==='tns_gallery_a'&&material.map){
-     // The distant crowd in the source resolves into broad patches of light clothing.
-     const source=material.map.image,canvas=document.createElement('canvas');
-     canvas.width=source.width;canvas.height=source.height;
-     const ctx=canvas.getContext('2d');ctx.filter='blur(3px)';ctx.drawImage(source,0,0);
-     material.map=material.map.clone();material.map.image=canvas;material.map.needsUpdate=true;
-    }
     if(material.map)material.map.anisotropy=renderer.capabilities.getMaxAnisotropy();
     // Shade the baked venue atlas by face direction and height above the turf.
     // Use model-space light because the court has a fixed quarter-turn in the scene.
     material.onBeforeCompile=shader=>{
      shader.uniforms.sageWall={value:/^tns_(WALL_a|logo)/.test(material.name)?1:0};
      shader.uniforms.clubWindow={value:material.name==='tns_window_a'?1:0};
+     shader.uniforms.foliage={value:material.name.startsWith('tns_tree')?1:0};
      shader.uniforms.upperSeats={value:material.name==='tns_gallery_a'?1:0};
      shader.vertexShader='varying vec3 vVenuePos; varying vec3 vVenueNormal;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vVenuePos=position; vVenueNormal=normal;');
-     shader.fragmentShader='uniform float sageWall; uniform float clubWindow; uniform float upperSeats; varying vec3 vVenuePos; varying vec3 vVenueNormal;\n'+shader.fragmentShader.replace('#include <map_fragment>', `
+     shader.fragmentShader='uniform float sageWall; uniform float clubWindow; uniform float foliage; uniform float upperSeats; varying vec3 vVenuePos; varying vec3 vVenueNormal;\n'+shader.fragmentShader.replace('#include <map_fragment>', `
       #include <map_fragment>
       float sunlit=max(dot(normalize(vVenueNormal),normalize(vec3(-.45,.84,-.30))),0.);
       float sky=smoothstep(0.,.38,vVenuePos.y);
@@ -1429,22 +1500,40 @@ async function installVenue(){
       vec3 paint=mix(vec3(luminance),diffuseColor.rgb,.70);
       diffuseColor.rgb=paint*(.82+.22*sky+.24*sunlit)+vec3(.045,.074,.060)*(.70+.65*sky)+vec3(.045,.034,.015)*sunlit;
       // Lift shadowed wall paint towards the sampled sage while preserving white lettering.
-      diffuseColor.rgb+=sageWall*vec3(.134,.134,.138)*(1.-smoothstep(.48,.94,luminance));
+      diffuseColor.rgb+=sageWall*vec3(.016,.067,.034)*(1.-smoothstep(.48,.94,luminance));
       vec3 shadedSeats=mix(vec3(.63,.62,.57),vec3(.96,.94,.83),luminance);
-      diffuseColor.rgb=mix(diffuseColor.rgb,shadedSeats,.73*upperSeats);
+      diffuseColor.rgb=mix(diffuseColor.rgb,shadedSeats,.27*upperSeats);
       // Reflected sky darkens towards the eave above each recessed window.
       float inStand=1.-smoothstep(.01,.035,abs(abs(vVenuePos.z)-1.24));
       float windowY=smoothstep(.10,.205,vVenuePos.y);
       vec3 glass=mix(vec3(.75,.79,.77),vec3(.32,.38,.45),windowY)+.10*(luminance-.35);
-      diffuseColor.rgb=mix(diffuseColor.rgb,glass,clubWindow*inStand);
-      diffuseColor.rgb+=.035*sageWall*inStand*(1.-smoothstep(.45,.9,luminance));
+      // Keep the archive's tree and court reflections visible in the box windows.
+      diffuseColor.rgb=mix(diffuseColor.rgb,mix(glass,paint,.48),clubWindow*inStand);
+      float clubhouse=step(2.6,abs(vVenuePos.x))*step(.15,vVenuePos.y)*(1.-foliage);
+      diffuseColor.rgb*=1.-.23*clubhouse;
+      float backBoard=step(1.9,abs(vVenuePos.x))*step(abs(vVenuePos.z),.95)*step(vVenuePos.y,.22);
+      diffuseColor.rgb=mix(diffuseColor.rgb,.18+1.50*(diffuseColor.rgb-vec3(.18,.355,.18))+vec3(0.,.175,0.),backBoard*sageWall*(1.-step(.6,luminance)));
+      // Afternoon sun crosses the reference court from the right-hand stand:
+      // its inside rail reads in shade; the facing rail and wall return are lit.
+      float sideBox=step(.90,abs(vVenuePos.z))*step(abs(vVenuePos.z),1.42)*step(abs(vVenuePos.x),1.86);
+      float litSide=step(vVenuePos.z,0.);
+      float frontRail=1.-smoothstep(.11,.21,vVenuePos.y);
+      vec3 lowLight=mix(vec3(.65,.62,.65),vec3(1.76,1.48,1.64),litSide);
+      vec3 boxLight=mix(vec3(.89,.74,.88),vec3(1.60,1.22,1.48),litSide);
+      diffuseColor.rgb*=mix(vec3(1.),mix(boxLight,lowLight,frontRail),sideBox*sageWall);
+      diffuseColor.rgb+=backBoard*sageWall*(1.-smoothstep(.45,.75,luminance))*smoothstep(-.55,.72,vVenuePos.z)*vec3(.075,.097,.069);
+      diffuseColor.rgb*=1.-.19*upperSeats*step(.20,vVenuePos.y);
+      // The covered beams are in deep shade; the foliage beyond the wall is sunlit.
+      float eave=step(1.,abs(vVenuePos.z))*step(abs(vVenuePos.z),1.9)*step(abs(vVenuePos.x),1.95)*step(.36,vVenuePos.y);
+      diffuseColor.rgb*=1.-.56*eave*sageWall;
+      diffuseColor.rgb=mix(diffuseColor.rgb,max(vec3(0.),(diffuseColor.rgb-.08)*vec3(1.78,1.57,1.48)+vec3(.098,.073,.064)),foliage);
      `);
     };
     material.extensions={...material.extensions,derivatives:true};
    }
    if(n.isMesh && n.material.name==='tns_OUT_e1'){
    const pos=n.geometry.attributes.position,uv=n.geometry.attributes.uv;
-   for(let i=0;i<pos.count;i++)uv.setXY(i,pos.getZ(i)*1.82,pos.getX(i)*9.1);
+   for(let i=0;i<pos.count;i++)uv.setXY(i,.5+pos.getZ(i)/4.6,.5+pos.getX(i)/5.0);
    uv.needsUpdate=true;n.material.map=runoff;
    n.material.polygonOffset=true;n.material.polygonOffsetFactor=-1;
   }});
@@ -1455,27 +1544,7 @@ async function installVenue(){
   shadowCourt.rotation.x=-Math.PI/2;shadowCourt.position.y=.018;
   shadowCourt.receiveShadow=true;shadowCourt.renderOrder=1;scene.add(shadowCourt);
  }
- // Overlapping banks of broad leaves peek above the painted baseline walls.
- const leafCanvas=document.createElement('canvas');leafCanvas.width=leafCanvas.height=128;
- const brush=leafCanvas.getContext('2d');brush.fillStyle='#596f42';brush.fillRect(0,0,128,128);
- let seed=7381;const leafRandom=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
- for(let i=0;i<2700;i++){
-  const x=leafRandom()*128,y=leafRandom()*128;
-  brush.fillStyle=['#394f32','#718850','#849855','#4b643a'][i%4];
-  brush.beginPath();brush.ellipse(x,y,2.8,1.4,leafRandom()*Math.PI,0,Math.PI*2);brush.fill();
- }
- const leaves=new THREE.CanvasTexture(leafCanvas);leaves.wrapS=leaves.wrapT=THREE.RepeatWrapping;leaves.repeat.set(3,2);
- const hedge=new THREE.InstancedMesh(new THREE.SphereGeometry(1,16,10),new THREE.MeshLambertMaterial({map:leaves}),48);
- const bush=new THREE.Object3D();
- for(let i=0;i<48;i++){
-  bush.position.set(-21+(i%24)*1.82,2.04+leafRandom()*.28,(i<24?-1:1)*(21.6+leafRandom()*.7));
-  bush.scale.set(1.65+leafRandom()*.65,.38+leafRandom()*.38,.95);
-  bush.rotation.y=leafRandom()*Math.PI;bush.updateMatrix();hedge.setMatrixAt(i,bush.matrix);
-  hedge.setColorAt(i,new THREE.Color().setHSL(.19+leafRandom()*.045,.19,.70+leafRandom()*.22));
- }
- scene.add(hedge);
- // The archive omits the inner turf image. Reconstruct its mowing bands from video samples.
- // The stadium tree line and textured hedge frame the club boards.
+ // The archive includes the layered shrub cards along the clubhouse wall.
  const sceneryStart=scene.children.length;
  for(const z of [-19.65,19.65]){
   board('MONKEY SPORTS','#614020',9,0,z,z<0?0:Math.PI);
@@ -1484,14 +1553,12 @@ async function installVenue(){
  monkeyScenery.push(...scene.children.slice(sceneryStart));
  fallbackVenue.filter(n=>n.material===lineM).forEach(n=>n.visible=true);
  const seats=[];
- // A courtside bench brings the front row out from under the grandstand roof.
- for(const side of [-1,1]){
-  parkBox(side*10.15,.46,0,.78,.92,32,0x829b8d);
-  parkBox(side*10.15,.95,0,.88,.07,32,0xc5c8a6);
-  // Warm sill behind the front row, at the foot of the recessed gallery windows.
-  parkBox(side*11.60,1.035,0,.25,.065,32,0xd7bd80);
-  for(let z=-15.4;z<=15.4;z+=.87)seats.push([side*10.15,.91,z]);
- }
+ // These positions are the head centres along the archived front rails. The two
+ // stands have different gaps and small groups in the opening baseline view.
+ const leftSeats=[-15.0,-12.9,-5.5,-4.1,-2.6,-1.0,1.8,4.8,7.8,10.8,12.5,15.7];
+ const rightSeats=[-14.1,-11.4,-8.3,-3.6,.25,2.25,3.12,5.02,6.27,6.94,12.7,15.35];
+ for(const [side,row] of [[-1,leftSeats],[1,rightSeats]])
+  for(const z of row)seats.push([side*9.80,.91,z]);
  let bodyGeometry=new THREE.CylinderGeometry(.14,.205,.51,12),handGeometry;
  try{
   const spectator=await importedAsset('fan');
@@ -1508,13 +1575,14 @@ async function installVenue(){
    if(shirt.length&&hands.length){
     bodyGeometry=geometry.clone();bodyGeometry.setIndex(shirt);
     handGeometry=geometry;handGeometry.setIndex(hands);
+    handGeometry.scale(.35,1,1);handGeometry.translate(0,-.15,0);
    }
   });
  }catch(error){console.warn('Spectator model unavailable',error)}
  const fans=new THREE.InstancedMesh(bodyGeometry,mat(0xffffff),seats.length);
  const hands=handGeometry&&new THREE.InstancedMesh(handGeometry,mat(0xffffff),seats.length);
  if(hands)scene.add(hands);
- const crowdShirts=[0xd4d1bc,0xc1c9c1,0xa7b1ba,0xc9b8ad,0xd1c8a7,0xabb6a5,0xe0d8c7];
+ const crowdShirts=[0xb99f68,0x8a9f74,0xc5ad88,0xb3897c,0x91a5b5,0xb2aea9,0xc5b76d];
  // A single wrapped map keeps the front row legible through the sideline replay.
  const crowdFace=document.createElement('canvas');crowdFace.width=512;crowdFace.height=64;
  const faceInk=crowdFace.getContext('2d');
@@ -1549,20 +1617,20 @@ async function installVenue(){
  const pose=new THREE.Object3D(),color=new THREE.Color();
  seats.forEach(([x,y,z],i)=>{
   // Front-row spectators look across the playing surface with slight variation along the bench.
-  const facing=Math.atan2(-x,2.5-.16*z+.28*((i%3)-1));
+  const facing=Math.atan2(-x,9.2-.30*z+.65*((i%3)-1));
   const complexion=(i*13+Math.floor(i/7))%skinCols.length;
-  pose.position.set(x,y+.24,z);pose.rotation.set(0,facing,0);
-  pose.scale.set(1.25,1.12,1.18);pose.updateMatrix();fans.setMatrixAt(i,pose.matrix);
+  pose.position.set(x,y+.25,z);pose.rotation.set(0,facing,0);
+  pose.scale.set(2.24,1.68,1.74);pose.updateMatrix();fans.setMatrixAt(i,pose.matrix);
   fans.setColorAt(i,color.setHex(crowdShirts[i%crowdShirts.length]));
   if(hands){hands.setMatrixAt(i,pose.matrix);hands.setColorAt(i,color.setHex(skinCols[complexion]))}
-  pose.position.y=y+.67;pose.scale.set(1,1.1,1);pose.updateMatrix();
+  pose.position.y=y+.75;pose.scale.set(1,1.1,1);pose.updateMatrix();
   heads.setMatrixAt(i,pose.matrix);
   pose.rotateX(.10+(i%3)*.11);pose.rotateZ(((i%5)-2)*.07);
   pose.scale.y*=1+(i%3)*.07;pose.updateMatrix();hair.setMatrixAt(i,pose.matrix);
   pose.rotation.set(0,facing,0);pose.scale.set(1,1.1,1);
   for(let e=0;e<2;e++){
    const offset=(e-.5)*.40;
-   pose.position.set(x+Math.cos(facing)*offset,y+.67,z-Math.sin(facing)*offset);
+   pose.position.set(x+Math.cos(facing)*offset,y+.75,z-Math.sin(facing)*offset);
    pose.updateMatrix();ears.setMatrixAt(i*2+e,pose.matrix);
   }
   heads.setColorAt(i,color.setHex(skinCols[complexion]));
@@ -1573,7 +1641,7 @@ async function installVenue(){
  // neighboring views of a lit character turntable as the replay camera moves.
  try{
   const atlas=await new THREE.TextureLoader().loadAsync('models/mii/gallery-heads.png');
-  const geo=new THREE.PlaneGeometry(.56,.57);
+  const geo=new THREE.PlaneGeometry(.55,.58);
   const styles=Float32Array.from(seats,(_,i)=>(i*5+Math.floor(i/7))%6);
   geo.setAttribute('portraitRow',new THREE.InstancedBufferAttribute(styles,1));
   const material=new THREE.ShaderMaterial({
@@ -1589,6 +1657,7 @@ async function installVenue(){
      row=portraitRow;cellUV=uv;
      vec4 eye=modelViewMatrix*vec4(origin,1.);
      eye.xy+=position.xy;
+     eye.z+=.15; // Position the portrait at the face surface, ahead of the neck.
      gl_Position=projectionMatrix*eye;
     }`,
    fragmentShader:`
@@ -1693,7 +1762,8 @@ function setHint(t){if($('hint').textContent!==t)$('hint').textContent=t}
 const PT=['0','15','30','40'];
 function updateScore(){const[a,b]=S.pts;let x,y;
  if(a>=3&&b>=3){x=a===b?'40':a>b?'AD':'40';y=a===b?'40':b>a?'AD':'40'}else{x=PT[Math.min(a,3)];y=PT[Math.min(b,3)]}
- if(a>=4&&a-b>=2)x='GAME';if(b>=4&&b-a>=2)y='GAME';$('p0').textContent=x;$('p1').textContent=y}
+ if(a>=4&&a-b>=2)x='GAME';if(b>=4&&b-a>=2)y='GAME';$('p0').textContent=x;$('p1').textContent=y;
+ $('p0').dataset.love=String(x==='0');$('p1').dataset.love=String(y==='0')}
 function callText(){const[a,b]=S.pts,N=['love','fifteen','thirty','forty'];
  if(a>=4&&a-b>=2)return'Game, You and Pip';if(b>=4&&b-a>=2)return'Game, Rook and Tess';
  if(a>=3&&b>=3)return a===b?'Deuce':a>b?'Advantage, You and Pip':'Advantage, Rook and Tess';
@@ -1709,7 +1779,9 @@ function setupServe(){
  players.forEach(p=>{p.swing=null;p.mesh.racketCarry=null;p.serveLanding=null;p.serveLaunch=null;p.tossT=0});Replay.clear(); // fresh recording for each point
  S.state='serveReady';S.plan=null;S.side=(S.pts[0]+S.pts[1])%2===0?'deuce':'ad';
  const d=S.side==='deuce'?1:-1;
- place(you,d*1.0,12.45);place(players[1],-d*2.2,4.6);place(players[2],-d*2.9,-12.1);place(players[3],d*2.0,-4.8);
+ // The net partners split the service boxes. The receiver waits just behind the diagonal baseline.
+ place(you,d*2.55,12.74);place(players[1],-d*2.33,2.48);
+ place(players[2],-d*2.34,-12.38);place(players[3],d*2.60,-2.52);
  ball.live=false;historyCount=0;ball.held=true;ball.serve=false;ball.rallyFlight=false;ball.shape='drive';ball.spinRate=0;ball.vel.set(0,0,0);
  setHint(S.faults?'Second serve. Raise your racket hand to toss':(settings.mode==='cam'?'Raise your racket hand above your head to toss':'Press Space to toss, Space again to serve'));
 }
@@ -1803,7 +1875,7 @@ function shoot(p,tg,t,o={}){
  p.swing.volley=volley;p.swing.impact=f.clone();p.swing.serviceMotion=!!o.serve;sfx.hit(o.power||1.4);
  if(p.swing.wide)p.swing.incoming=incoming;
  for(const q of players)if(q.team===p.team&&q!==p)q.target=homeOf(q,tg.x);
- if(p.role==='back')p.target=o.serve?{x:p.pos.x,z:p.pos.z-.085}:homeOf(p,tg.x);
+ if(p.role==='back')p.target=o.serve?{x:homeOf(p,tg.x).x,z:p.pos.z-.085}:homeOf(p,tg.x);
  if(p.swing.regularBackhand||p.swing.regular){
   p.swing.recovery={target:p.target};
  }
@@ -1937,7 +2009,7 @@ function humanHit(g){
 }
 function onSwing(g){
  showGesture(g);
- if(S.paused||S.state==='menu'||Replay.on)return;
+ if(S.paused||S.state==='menu'||S.state==='lineup'||Replay.on)return;
  if(S.state==='serveReady'){if(g.src==='key')toss();else setHint('Raise your racket hand above your head first to toss');return}
  if(S.state==='toss')return serveHit(g.power,g.aim);
  if(S.state==='rally')return humanHit(g);
@@ -1979,7 +2051,7 @@ function onBounce(vy){
 function step(dt){
  S.time+=dt;
  for(let i=Q.length-1;i>=0;i--)if(S.time>=Q[i].at){const f=Q[i].fn;Q.splice(i,1);f()}
- if(ball.held){const r=rside(you);ball.pos.set(you.pos.x-r*.33,1.02,you.pos.z-.18)}
+ if(ball.held){const r=rside(you);ball.pos.set(you.pos.x-r*.09,.82,you.pos.z-.22)}
  else{
   const prevZ=ball.pos.z;
   if(ball.live){
@@ -2149,6 +2221,214 @@ function drawPointReactions(){
   });
  });
 }
+// Court-edge proportions measured in the new reference's 0:48 rally frame.
+const liveLens=31.6, livePitch=THREE.MathUtils.degToRad(16.5);
+function setLens(degrees){
+ if(camera.fov===degrees)return;
+ camera.fov=degrees;camera.updateProjectionMatrix();
+}
+// Tracked doubles lines during the reference's 0:42.2–0:43.3 flyover.
+// Each row is time since opening, eye XYZ, ground target XZ and screen-right heading.
+const openingCameraKeys=[
+ [4.18,.82,37.75,-.02,.82,-.02,90],
+ [4.27,2.11,37.67,.04,.78,-.26,85.9],
+ [4.40,7.17,35.92,.70,.74,-1.50,70.7],
+ [4.53,9.85,31.58,3.57,.94,-3.05,51.2],
+ [4.67,9.82,25.92,8.29,1.38,-4.41,31.7],
+ [4.80,8.73,18.59,14.81,1.93,-4.96,18.3],
+ [4.93,6.56,11.7,20.70,2.47,-3.72,9.2],
+ [5.03,4.84,9.3,23.0,2.64,-1.3,5.9],
+ [5.14,3.42,7.23,24.32,2.60,.62,2.0],
+ [5.28,2.55,6.53,24.94,2.55,1.30,0]
+];
+const openingTarget=new THREE.Vector3(),openingRight=new THREE.Vector3(),openingDirection=new THREE.Vector3();
+function updateMatchCamera(dt){
+ if(S.state==='lineup'||S.state==='menu'||(S.state==='serveReady'&&S.time<5.28)){
+  const time=S.state==='menu'?0:S.time;
+  let i=1;
+  while(i<openingCameraKeys.length-1&&openingCameraKeys[i][0]<time)i++;
+  const a=openingCameraKeys[i-1],b=openingCameraKeys[i];
+  const u=clamp((time-a[0])/(b[0]-a[0]),0,1);
+  const x=lerp(a[1],b[1],u),y=lerp(a[2],b[2],u),z=lerp(a[3],b[3],u);
+  const heading=THREE.MathUtils.degToRad(lerp(a[6],b[6],u));
+  openingTarget.set(lerp(a[4],b[4],u),0,lerp(a[5],b[5],u));
+  camera.position.set(x,y+Math.max(0,61/camera.aspect-37.75)*clamp((y-6.53)/31.22,0,1),z);
+  openingRight.set(Math.cos(heading),0,-Math.sin(heading));
+  camera.up.crossVectors(openingRight,openingDirection.subVectors(openingTarget,camera.position)).normalize();
+  camera.lookAt(openingTarget);camera.up.set(0,1,0);setLens(30.46);return;
+ }
+ // Truck laterally behind the near player; follow their retreat on deep returns.
+ const follow=1-Math.exp(-4.8*dt);
+ const serve=S.state==='serveReady'||S.state==='toss';
+ const cx=lerp(camera.position.x,you.pos.x,follow);
+ const cz=lerp(camera.position.z,(serve?24.94:23.63)+clamp(you.pos.z-12.74,-2.4,3.0)*.82,follow);
+ const cy=lerp(camera.position.y,serve?6.53:6.37,follow);
+ const lens=lerp(camera.fov,serve?30.46:liveLens,follow);
+ const pitch=THREE.MathUtils.degToRad(lerp(15.44,16.52,clamp((lens-30.46)/(liveLens-30.46),0,1))+clamp((cz-(serve?24.94:23.63))*1.35,-1.4,2.5));
+ camera.position.set(cx,cy,cz);camera.lookAt(cx,cy-Math.tan(pitch)*20,cz-20);setLens(lens);
+
+}
+// The overhead lineup shows upright portraits over the court. Pose the actual
+// models for this shot and restore their court transforms before simulation.
+// Feet in the cropped 0:41 lineup, measured relative to the active picture.
+const lineupFeet=[[.255,.778],[.379,.478],[.738,.478],[.628,.778]];
+const lineupTransforms=[];
+const lineupMask=new THREE.MeshBasicMaterial({color:0x353349,skinning:true});
+const lineupFrames=[0x4677a8,0xd6dbc4].map(color=>new THREE.MeshBasicMaterial({color,skinning:true,side:THREE.DoubleSide}));
+const portraitPoint=new THREE.Vector3(),portraitTarget=new THREE.Vector3();
+const portraitRotation=new THREE.Quaternion(),portraitBasis=new THREE.Matrix4();
+const portraitNormal=new THREE.Vector3(0,0,1),portraitShaft=new THREE.Vector3(),portraitAcross=new THREE.Vector3();
+
+function poseLineup(){
+ if(S.state!=='lineup'&&S.state!=='menu')return;
+ const amount=S.state==='menu'?1:1-ease(clamp((S.time-3.73)/.42,0,1));
+ if(amount<=0)return;
+ camera.updateMatrixWorld(true);
+ for(const [i,p] of players.entries()){
+  const m=p.mesh,group=m.g,side=p.team===0?1:-1;
+  const saved=m.lineupPose ||= {group,pos:new THREE.Vector3(),rot:new THREE.Quaternion(),scale:new THREE.Vector3(),
+   handPos:new THREE.Vector3(),mountRot:new THREE.Quaternion(),masked:[],hidden:[],shadowCasters:[]};
+  saved.pos.copy(group.position);saved.rot.copy(group.quaternion);saved.scale.copy(group.scale);
+  lineupTransforms.push(saved);
+  const [x,y]=lineupFeet[i],unknown=p.team===1&&(S.state==='menu'||S.time<1.71);
+  portraitPoint.set(2*x-1,1-2*y,.5).unproject(camera).sub(camera.position);
+  portraitPoint.multiplyScalar((1.9-camera.position.y)/portraitPoint.y).add(camera.position);
+  const depth=-portraitTarget.copy(portraitPoint).applyMatrix4(camera.matrixWorldInverse).z;
+  const portraitHeight=.318*Math.min(1,camera.aspect/(16/9));
+  const scale=2*depth*Math.tan(THREE.MathUtils.degToRad(camera.fov/2))*portraitHeight/1.75;
+  group.position.lerp(portraitPoint,amount);
+  portraitRotation.setFromEuler(new THREE.Euler(0,side*.47,-side*.18,'ZXY')).premultiply(camera.quaternion);
+  group.quaternion.slerp(portraitRotation,amount);
+  group.scale.multiplyScalar(lerp(1,scale,amount));
+  group.updateMatrixWorld(true);
+
+  // The player's palm and racket throat meet on the inward side in both columns.
+  const mount=downloadedRacket&&m.model?.userData.strings?.parent;
+  if(mount&&m.handBone&&mount.parent===m.handBone){
+   const hand=m.handBone,parent=hand.parent;
+   saved.hand=hand;saved.handPos.copy(hand.position);
+   saved.mount=mount;saved.mountRot.copy(mount.quaternion);
+   portraitTarget.set(side*(unknown?.18:.44),unknown?.74:(i%2===0?.70:.64),.30).multiplyScalar(scale).applyQuaternion(camera.quaternion).add(group.position);
+   parent.worldToLocal(portraitTarget);
+   parent.worldToLocal(mount.getWorldPosition(portraitPoint));
+   hand.position.addScaledVector(portraitTarget.sub(portraitPoint),amount);
+   hand.updateWorldMatrix(true,false);
+   portraitShaft.set(side*.70,.72,0).normalize();
+   portraitAcross.crossVectors(portraitNormal,portraitShaft);
+   portraitBasis.makeBasis(portraitNormal,portraitShaft,portraitAcross);
+   portraitRotation.setFromRotationMatrix(portraitBasis).premultiply(camera.quaternion);
+   const parentRotation=hand.getWorldQuaternion(new THREE.Quaternion()).invert();
+   mount.quaternion.slerp(portraitRotation.premultiply(parentRotation),amount);
+  }
+  group.traverse(obj=>{
+   if(!obj.isMesh||!obj.visible)return;
+   if(obj.castShadow){saved.shadowCasters.push(obj);obj.castShadow=false}
+   if(unknown){
+    // Transparent guest face decals are quads extending past the solid head.
+    if(obj.material.transparent||obj.material.alphaTest>0){saved.hidden.push(obj);obj.visible=false}
+    else{saved.masked.push([obj,obj.material]);obj.material=lineupMask}
+   }else if(obj.material.name==='Blue_tns_rkt'&&obj.geometry.boundingBox?.max.y>.1){
+    saved.masked.push([obj,obj.material]);obj.material=lineupFrames[p.team];
+   }
+  });
+  if(unknown&&mount){saved.racketVisible=mount.visible;mount.visible=false}
+ }
+}
+function restoreLineup(){
+ for(const saved of lineupTransforms){
+  const {group,pos,rot,scale,hand,mount,masked}=saved;
+  group.position.copy(pos);group.quaternion.copy(rot);group.scale.copy(scale);
+  if(hand)hand.position.copy(saved.handPos);
+  if(mount){mount.quaternion.copy(saved.mountRot);if(saved.racketVisible!==undefined){mount.visible=saved.racketVisible;delete saved.racketVisible}}
+  for(const [part,material] of masked)part.material=material;
+  for(const part of saved.hidden)part.visible=true;
+  for(const part of saved.shadowCasters)part.castShadow=true;
+  saved.shadowCasters.length=0;saved.hidden.length=0;masked.length=0;
+ }
+ lineupTransforms.length=0;
+}
+const introLayer=$('openingCards'),introPoint=new THREE.Vector3();
+const scoreFaces=document.querySelectorAll('.score-team img');
+function questionBadge(){
+ const canvas=document.createElement('canvas');canvas.width=96;canvas.height=128;
+ const c=canvas.getContext('2d');c.textAlign='center';c.textBaseline='middle';
+ c.font='900 108px Arial,sans-serif';c.lineJoin='round';c.lineWidth=11;c.strokeStyle='#171523';
+ const gold=c.createLinearGradient(0,32,0,101);gold.addColorStop(0,'#fff442');gold.addColorStop(.52,'#ffb300');gold.addColorStop(1,'#ea6500');
+ c.strokeText('?',48,67);c.fillStyle=gold;c.fillText('?',48,67);return canvas;
+}
+function revealFlash(){
+ const canvas=document.createElement('canvas');canvas.width=160;canvas.height=160;
+ const c=canvas.getContext('2d'),halo=c.createRadialGradient(80,80,0,80,80,36);
+ halo.addColorStop(0,'white');halo.addColorStop(.26,'#fffbd9');halo.addColorStop(1,'rgba(255,242,152,0)');
+ c.fillStyle=halo;c.fillRect(0,0,160,160);c.fillStyle='#fffce4';
+ for(let i=0;i<14;i++){
+  const a=i*2.4,r=36+17*Math.sin(i*7.1);c.save();c.translate(80+r*Math.cos(a),80+r*Math.sin(a));
+  c.rotate(a);c.beginPath();c.moveTo(-7,0);c.lineTo(0,-2);c.lineTo(7,0);c.lineTo(0,2);c.closePath();c.fill();c.restore();
+ }
+ return canvas;
+}
+// The lineup overlay stays in screen space through the dissolve to the court.
+const introPlaquePositions=[[.266,.763],[.384,.464],[.733,.464],[.617,.763]];
+const servePlaqueOffsets=[[0,-.3],[-.95,3.6],[-.24,5.95],[.12,4.6]];
+const introCards=players.map(p=>{
+ const card=document.createElement('div');card.className='intro-card'+(p.team?' away':'');
+ const name=document.createElement('span'),description=document.createElement('small');
+ const portrait=document.createElement('img');portrait.alt='';
+ const portraitFrame=document.createElement('div');portraitFrame.className='intro-face';portraitFrame.appendChild(portrait);
+ const lights=document.createElement('div');lights.className='roster-lights';lights.setAttribute('aria-hidden','true');
+ if(!p.team)for(let i=0;i<4;i++)lights.appendChild(document.createElement('b'));
+ card.append(name,description,portraitFrame,lights);introLayer.appendChild(card);
+ const mystery=questionBadge(),flash=revealFlash();mystery.className='mystery';flash.className='reveal-flash';
+ for(const effect of [mystery,flash]){effect.setAttribute('aria-hidden','true');introLayer.appendChild(effect)}
+ return {card,name,description,portrait,mystery,flash};
+});
+function showOpeningCards(){
+ const time=S.time,lineup=S.state==='lineup';
+ const preServe=!S.pts[0]&&!S.pts[1]&&!S.faults&&
+  (S.state==='serveReady'||S.state==='toss')&&time>=5&&time<7.90;
+ const open=S.started&&!S.paused&&(lineup||preServe);
+ document.body.classList.toggle('opening-sequence',open);
+ document.body.classList.toggle('opening-lineup',lineup);
+ introLayer.hidden=!open;
+ if(!open)return;
+ introLayer.classList.toggle('serving',!lineup);
+ const holdingCards=lineup&&time<4.29,showStart=preServe&&time>=5.39&&time<6.85;
+ const servingCards=preServe&&time>=7.00&&time<7.84;
+ $('startWord').hidden=!showStart;
+ $('serverTag').hidden=!preServe||time<7.00;
+ const opacity=lineup?clamp((4.29-time)/.10,0,1):clamp((7.84-time)/.22,0,1);
+ camera.updateMatrixWorld();
+ players.forEach((p,i)=>{
+  const {card,name,description,portrait,mystery,flash}=introCards[i];
+  const unknown=lineup&&p.team===1&&time<1.71;
+  mystery.hidden=!unknown;card.hidden=(!holdingCards&&!servingCards)||unknown;
+  const displayName=p.human&&settings.theme==='mii'?'Matt':p.name;
+  if(name.textContent!==displayName)name.textContent=displayName;
+  const skill=p.team?settings.diff:'normal';
+  const detail=p.human?'Player 1 · Server':'Skill Level: '+skill[0].toUpperCase()+skill.slice(1);
+  if(description.textContent!==detail)description.textContent=detail;
+  const face=scoreFaces[i];
+  if(portrait.src!==face.src)portrait.src=face.src;
+  const pos=p.mesh.g.position;introPoint.copy(pos).project(camera);
+  const [lx,ly]=introPlaquePositions[i],[dx,dy]=servePlaqueOffsets[i];
+  card.style.left=(lineup?100*lx:(introPoint.x+1)*50+dx)+'%';
+  card.style.top=(lineup?100*ly:(1-introPoint.y)*50+.5+dy)+'%';
+  card.style.opacity=opacity;
+  const reveal=clamp((time-1.62)/.55,0,1);
+  flash.hidden=!(lineup&&p.team&&reveal>0&&reveal<1);
+  if(unknown||!flash.hidden){
+   const x=i===3?'60%':'71.2%',y=i===3?'57.5%':'23.7%';
+   mystery.style.left=x;mystery.style.top=y;flash.style.left=x;flash.style.top=y;
+   flash.style.opacity=Math.sin(Math.PI*reveal);
+   flash.style.transform='translate(-50%,-50%) scale('+(.45+1.1*reveal)+')';
+  }
+  if(p.human&&preServe){
+   introPoint.copy(pos);introPoint.y+=1.67;introPoint.project(camera);
+   $('serverTag').style.left=((1+introPoint.x)*50)+'%';$('serverTag').style.top=((1-introPoint.y)*50)+'%';
+  }
+ });
+}
+
 function animate(dt,t){
  puffState.position.x+=dt;drawDivePuff();
  document.body.classList.toggle('live-rally',S.state==='rally'&&!S.paused);
@@ -2178,12 +2458,7 @@ function animate(dt,t){
  if(ball.fastServe&&ball.live&&ball.bounces===0&&historyCount>0)streakTail.position.copy(ballAt(.038));
  drawServeStreak();
  ballM.position.copy(ball.pos);ballSh.position.set(ball.pos.x,.012,ball.pos.z);const sc=clamp(1.2-ball.pos.y*.15,.5,1.2);ballSh.scale.set(sc,sc,1);
- const follow=1-Math.exp(-3.1*dt);
- const cx=lerp(camera.position.x,you.pos.x*.94,follow);
- const cz=lerp(camera.position.z,23.4+.78*Math.max(0,you.pos.z-12.45),follow);
- // The Wii camera tips down a little as it retreats behind a deep receiver.
- const pitch=THREE.MathUtils.degToRad(18.1+clamp((cz-23.4)*1.5,0,2.6));
- camera.position.set(cx,6.53,cz);camera.lookAt(cx,6.53-Math.tan(pitch)*20,cz-20);
+ updateMatchCamera(dt);poseLineup();showOpeningCards();
  drawPointReactions();
  cheerAmt=Math.max(0,cheerAmt-dt*.45);updateCrowd(t);
  if(msgTimer>0){msgTimer-=dt;if(msgTimer<=0)$('msg').classList.remove('on')}
@@ -2252,7 +2527,7 @@ const Replay={HZ:30,SEC:5,SLOW:.65,on:false,buf:[],n:0,head:0,acc:0,nodes:[],key
   $('replay').classList.remove('on');setHint('');const next=this.next;this.next=null;if(run&&next)later(.3,next)},
  skip(){if(this.on)this.finish()}};
 let lastT=performance.now(),acc=0;
-function frame(now){requestAnimationFrame(frame);const dt=Math.min(.05,(now-lastT)/1000);lastT=now;
+function frame(now){requestAnimationFrame(frame);const dt=Math.min(.05,(now-lastT)/1000);lastT=now;restoreLineup();
  if(Replay.on){Replay.update(S.paused?0:dt);renderer.render(scene,camera);return} // game time is frozen while the replay plays
  if(!S.paused&&S.state!=='menu'){acc+=dt;while(acc>=DT&&!Replay.on){step(DT);acc-=DT}}
  if(Replay.on){acc=0;renderer.render(scene,camera);return} // replay began this frame: freeze the live scene as it is
@@ -2382,7 +2657,8 @@ $('bRes').onclick=()=>{S.paused=false;$('ov').hidden=true};
 function startGame(mode){
  initAudio();settings.mode=mode;saveSettings();$('err').textContent='';
  Replay.finish(false);S.pts=[0,0];S.faults=0;Q.length=0;S.time=0;S.paused=false;S.started=true;$('res').textContent='';$('call').textContent='One game';
- updateScore();$('ov').hidden=true;setupServe();sfx.jingle(true);later(.6,()=>speak('One game. You and Pip to serve. Play.'));
+ updateScore();$('ov').hidden=true;setupServe();S.state='lineup';setHint('');
+ updateMatchCamera(0);later(5.06,setupServe);sfx.jingle(true);later(.6,()=>speak('One game. You and Pip to serve. Play.'));
  if(mode==='cam')startCam().catch(err=>{settings.mode='keys';$('campanel').hidden=true;
   $('err').textContent='Camera did not start: '+(err.message||err)+'. You can keep playing with the keyboard.';S.paused=true;showMenu(false);setHint('Press Space to toss, Space again to serve')});
  else if(!camOn)$('campanel').hidden=true;
