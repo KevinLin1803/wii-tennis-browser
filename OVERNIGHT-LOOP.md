@@ -448,3 +448,7 @@ Weekly usage 90% to 91%. Accept the landing. The Blender-authored scissor transf
 ## Pass 42 – Open the volley stance at impact
 
 Weekly usage 91% at both readings. Accept. The turning footwork had blended over the Blender volley as Pip slowed down. Corrected that blend and passed separate world axes to the two legs. Four frames after contact the shoes now span 20 and 22 pixels on the two reviewed volleys, up from 7 and 6.5. Separate review confirmed an airborne scissor followed by a one-shoe landing. The 4–0 game passed, as did a 2,501-frame left-hand/net-position smoke test of both shoes on every player. [Reference and game](evidence/overnight/42-contact/volley.mp4).
+
+## Pass 43 – Isolated heel roll (rejected)
+
+Weekly usage 91% at both readings. The forehand and backhand showed the correct underside of the outside shoe before impact. Measuring the deformed shoe vertices revealed 3.5 cm of turf penetration on both wings, despite clean silhouettes in the recording. The reviewer agreed to reject this version. The 4–0 match passed. [Trial](evidence/overnight/43-heel/both-wings.mp4).
