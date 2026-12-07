@@ -23,3 +23,13 @@ the animation. Swing contact is aligned to the game’s ball-hit event.
 
 `Mii_Tennis.glb` and `tennisBody.glb` are the earlier pose study and baked
 model kept alongside the current export.
+
+## Mii Tennis roster
+
+The game loads four separately skinned models from `players/`. Each uses the tennis skeleton and shares the action clips from `Tennis_Animations.glb` and `Hop_Groundstrokes.glb`. The editable Blender scenes and build script live in `blender/mii/players/`. Rebuild them with Blender 3.4 from the repository root:
+
+```sh
+blender -b -P blender/mii/players/build_players.py
+```
+
+You uses the head adapted locally from [Matt Mii Rig by animatezach](https://sketchfab.com/3d-models/matt-mii-rig-5582d0a7ec8e4b79810ac28e5bd610a4). The downloaded asset identifies its license as CC BY-NC-ND 4.0. Pip, Rook and Tess use separate skull and nose profiles, with eyes, brows, hairlines and lips drawn from landmarks in the Mike, Sarah and Elisa gameplay portraits. The build generates clean 1024 × 1024 colour atlases. Their materials use the same base and emissive mix as Matt, so the scene lights shade the sculpted head and nose as the player turns.

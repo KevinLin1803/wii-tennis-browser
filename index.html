@@ -501,6 +501,7 @@ const eyeRegions={
  elisa:[.313,.650,.520,.140,.063]
 };
 const faceMaps={};
+const playerModels={};
 function dressMiiHead(model,id){
  const head=model.getObjectByName('Head'),look=faceLooks[id],map=faceMaps[id];
  if(!map)return;
@@ -552,17 +553,18 @@ function dressMiiHead(model,id){
  }
 }
 function buildTennisPlayer(o,tpl){
- const g=new THREE.Group(),model=THREE.SkeletonUtils.clone(tpl.scene);
+ const rosterModel=settings.theme==='mii'&&playerModels[o.name];
+ const g=new THREE.Group(),model=THREE.SkeletonUtils.clone(rosterModel||tpl.scene);
  const colours={Tennis_shirt:o.shirt,Rounded_pelvis:o.shorts,Head:o.skin,Nose:o.skin,
   Hair:o.hair,Racket_frame:o.racket,Racket_shaft:o.racket};
  model.traverse(n=>{
   if(!n.isMesh)return;
   n.castShadow=true;
   const colour=n.name.startsWith('Floating_hand')?o.skin:colours[n.name];
-  if(colour!==undefined){n.material=n.material.clone();n.material.color.setHex(colour)}
+  if(colour!==undefined&&(!rosterModel||n.name.startsWith('Racket'))){n.material=n.material.clone();n.material.color.setHex(colour)}
  });
  if(settings.theme==='monkey') addMonkeyAppearance(model,o);
- else dressMiiHead(model,playerFaces[o.name]);
+ else if(!rosterModel)dressMiiHead(model,playerFaces[o.name]);
  const grip=model.getObjectByName('Racket_grip');
  const handIndex=grip.geometry.attributes.skinIndex.getX(0);
  const handBone=grip.skeleton.bones[handIndex];
@@ -1279,6 +1281,17 @@ function loadTennis(){
   Promise.all(Object.keys(faceLooks).map(async id=>{
    try{faceMaps[id]=await new THREE.TextureLoader().loadAsync('models/mii/'+id+'-features.png?v=aligned24')}
    catch(error){console.warn('Mii face texture unavailable',id,error)}
+  })),
+  Promise.all(players.map(async player=>{
+   try{
+    const asset=await loader.loadAsync('models/mii/players/'+player.name+'.glb?v=faceLighting28');
+    // The canvas displays linear values directly. Preserve the authored portrait colours.
+    asset.scene.traverse(part=>{if(part.isMesh&&part.material.map){
+     part.material.map.encoding=THREE.LinearEncoding;
+     if(part.material.emissiveMap)part.material.emissiveMap.encoding=THREE.LinearEncoding;
+    }});
+    playerModels[player.name]=asset.scene;
+   }catch(error){console.warn('Player model unavailable',player.name,error)}
   }))
  ]).then(([gltf,groundstrokes])=>{
   gltf.animations.push(...groundstrokes.animations);
@@ -1323,7 +1336,7 @@ let miiCrowdHeads;
 function applyTheme(){
  const monkey=settings.theme==='monkey';
  document.querySelectorAll('.score-team img').forEach((img,i)=>{
-  img.src='models/score-faces/'+(monkey?'monkey':'mii')+i+(monkey?'.png':'.png?v=eyes24');
+  img.src='models/score-faces/'+(monkey?'monkey':'mii')+i+(monkey?'.png':'.png?v=faceLighting28');
  });
  monkeyScenery.forEach(n=>n.visible=monkey);
  if(miiCrowdHeads)miiCrowdHeads.visible=!monkey;
