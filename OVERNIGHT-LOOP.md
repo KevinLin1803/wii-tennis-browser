@@ -372,3 +372,17 @@ The four independent category reviews each cleared 95/100 on the requested excer
 The final seeded keyboard playthrough finished 4–0 with four completed replays, 56 contacts, and zero captured runtime errors in 5,507 frames. It exercised regular groundstrokes, volleys and a wide return. Webcam controls were not tested. The weekly reading moved from 46% to 60% across the two passes. Both passes were accepted locally.
 
 [Ten-second 60 fps comparison](evidence/overnight/29-opening/opening-comparison.mp4) · [Reference, before and after](evidence/overnight/29-opening/final-comparison.jpg) · [Four reviews](evidence/overnight/29-opening/final-review.md) · [Mii motion detail](evidence/overnight/29-opening/mii-final.md) · [Blender shoulder study](evidence/overnight/29-opening/blender-shoulder-study.jpg) · [Full regression](evidence/overnight/29-opening/full-game.mp4).
+
+## Pass 31 – Missing setup controls, off-ball reactions and flyover materials
+
+Weekly usage 60% → 67%. Compared CFgqSekt-SA 00:38–00:48 throughout. The previous review omitted playable setup, the edge scoreboard and several off-court surfaces. A second review registered eleven background material groups, including the roof and spectator pit during the camera orbit. The venue improved from 88.07 to 96.03 under this expanded rubric; the exposed canopy improved from 44.7 to 99.4. The court grade is 98.1, excluding unverified colour credit for the revised runoff asset. Flyover line displacement fell from about 10 px to 3–4 px at the two flagged frames in the 736 px render.
+
+The opening now waits for actual input. Players can place Matt at the net or baseline, return to Main Menu or start a single game. Best of 3 and Best of 5 are deliberately disabled. After the serve, the human controls Matt in the selected position. Both choices were tested. In the net test Matt volleyed using keyboard input on frame 1253. Reworked the team score heads, edge panels, question glyphs, ID outlines, setup transition and advance server arrow. Fixed an offline audio capture error and stale setup overlay capture. Final setup is 97/100; descriptions and live HUD each score 97.5. The card and control fades and marker outline still differ.
+
+The Blender wrist study, off-ball turns, corrected grip and racket materials improve the motion. The independently scored motion candidate reached 97.3 before integrating the new camera. Remaining visual differences include the first airborne wrist rotation and rear ankle spacing. The source actors' identities are excluded in favour of the approved four players.
+
+## Stop summary – 98-point review
+
+The budget guard returned exit 2 at 67%, with a 5-point reserve against the 70% ceiling. Work stopped before a second full-game recording. The integrated revision was tested through both setups, a player-controlled net volley, and all 600 frames of the final ten-second excerpt with zero captured errors. The earlier full regression in this pass reached 4–0. The review remains below the 98 target in multiple categories. Changes were kept locally.
+
+[Final ten-second recording](evidence/overnight/31-missing-elements/positions-comparison.mp4) · [Opening controls](evidence/overnight/31-missing-elements/positions.jpg) · [Background comparison](evidence/overnight/31-missing-elements/background-review.jpg) · [Mii review](evidence/overnight/31-missing-elements/mii-review.md) · [Court review](evidence/overnight/31-missing-elements/court-review.md) · [Earlier full regression](evidence/overnight/31-missing-elements/full-game.mp4).
