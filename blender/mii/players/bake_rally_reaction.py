@@ -21,7 +21,7 @@ poses = {
 channels = [('torso',(0,0,1)),('thigh.R',(1,0,0)),('thigh.L',(1,0,0)),
             ('shin.R',(1,0,0)),('shin.L',(1,0,0))]
 # Abduction at the free hip during the approach, strike and recovery.
-free_hip_keys = {0:0,12:17,21:23,28:8,33:36,40:67,50:49,64:18,78:0}
+free_hip_keys = {0:0,12:18,21:25,28:28,33:41,40:43,50:29,64:13,78:0}
 data = {}
 for name, keys in poses.items():
     rig.animation_data_clear()

@@ -424,3 +424,7 @@ The remaining visible gaps are the racket inclination and trailing heel at 00:46
 ## Pass 36 – Groundstroke stance and free leg
 
 Weekly usage 86% to 87%. Accept. The independent review aligned the near forehand at CFgqSekt-SA 62.696 s to game frame 665. Contact shoe separation grew from about 11 to 30 pixels. The raised shoe still overshoots vertically in the follow-through. Blender hip rotation is mirrored for the opposite stroke. The seeded game ended 4–0 with 78 contacts, four replays and identical point and shot timing. [Three-way comparison](evidence/overnight/36-rally-feet/footwork.mp4).
+
+## Pass 37 – Foot height and support width
+
+Weekly usage 87% to 88%. Accept. At impact the shoe span reached about 39 px versus 30 px in pass 36. Six frames later the free shoe was 27–29 px above the support shoe, down from 36 px, versus roughly 16 px in the footage. Separate review confirmed the opposite wing at 49.316 s reverses the free leg. The first recovery step is still narrow. The 4–0 match retained the 78 contacts, four replays and baseline scoring timeline. [Footwork](evidence/overnight/37-lower-kick/footwork.mp4).

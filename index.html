@@ -1003,7 +1003,7 @@ function animateTennis(p,dt){
     if(bone.name.startsWith('thigh')){
      const free=bone.name===(backhand?'thighL':'thighR');
      const outward=side(p.team)*p.hand*(backhand?-1:1);
-     rotateInWorld(bone,new THREE.Vector3(0,0,1),outward*kick*(free?1:-.22));
+     rotateInWorld(bone,new THREE.Vector3(0,0,1),outward*kick*(free?1:-.59));
     }
    }
   }
