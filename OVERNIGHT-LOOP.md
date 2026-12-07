@@ -468,3 +468,17 @@ Weekly usage 92% to 93%. Accept. A Blender-authored rear-ankle path narrows the 
 ## Pass 47 – Last traveling step into the volley
 
 Weekly usage 93% to 94%. Accept the planned traveling volley. At game frame 1239 the ankle span 12 frames earlier grew from 6 to 59 cm, then narrowed to 17 cm four frames before contact. The separate reviewer measured an 8 to 17 px increase in the stride at −8. The gather still reopens sharply in the last pre-contact frame. At the second sampled volley (4469), the pre-contact stride remained narrow. Both preserved their airborne scissor at +4. The full 4–0 game passed with 78 hits and four replays. [Side-by-side review](evidence/overnight/47-volley-step/footwork-review.mp4).
+
+## Stop summary – footwork, passes 36–47
+
+The weekly guard exited 2 at 94% used, with a 1% reserve for another pass against the 95% ceiling. Six percent actually remained. The last accepted gameplay commit was 4a72e9d. The older pre-tilt animations are recoverable at 7a10316 and the accepted tilt before this footwork loop at 9931c9e. All commits are local.
+
+[Final full game, 60 fps](evidence/overnight/47-volley-step/full-game.mp4) · [Forehand, backhand, volley and serve against source](evidence/overnight/47-volley-step/footwork-review.mp4) · [Traveling turn before and after](evidence/overnight/40-turn/pivot.mp4).
+
+Accepted passes 36–42 and 44–47 improved mirrored groundstroke stance and landing, traveling foot plants, volley stride and scissor, and the serve's rear-leg extension. Rejected pass 43 because the outside shoe penetrated the turf by 3.5 cm. The 142.15-second final match reproduced all 78 contacts, scoring events and four replays, with zero recorded errors. The game capture runs at 60 fps; the source is shown at its native motion cadence.
+
+Remaining differences independently observed:
+
+- Against the volley near CFgqSekt-SA 54.983 s, the first volley's stance reopens sharply one frame before impact (game frame 1238).
+- Against the same approach, the second sampled volley (game frame 4469) still has a short last stride.
+- Relative to the normal-speed serve near 44.03 s, the lead shoe finishes flattening roughly three to four game frames late.
