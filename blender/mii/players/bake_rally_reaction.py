@@ -127,6 +127,23 @@ for frame in range(volley_keys[-1][0]+1):
         angles.append(round(2*math.atan2(Vector((q.x,q.y,q.z)).dot(local),q.w),6))
     samples.append(angles)
 data['volley']=samples
+# In rig space this control is relative to the lead shoe; contact is frame four.
+target=bpy.data.objects.new('Serve rear ankle relative to lead',None)
+scene.collection.objects.link(target)
+target.empty_display_size=.08
+serve_keys=[(0,.17,.04,.015),(4,.17,.035,.015),(9,.17,.035,.02),
+            (15,.33,.015,.08),(20,.42,.025,.105),(24,.42,.04,.10),
+            (28,.40,.05,.085),(32,.36,.05,.06),(38,.29,.04,.025)]
+for f,lateral,depth,height in serve_keys:
+    target.location=(lateral,-depth,height)
+    target.keyframe_insert('location',frame=f)
+target.animation_data.action.name='Serve rear shoe path'
+samples=[]
+for f in range(serve_keys[-1][0]+1):
+    scene.frame_set(f)
+    x,y,z=target.location
+    samples.append([round(v,6) for v in (x,z,-y)])
+data['serveFeet']=samples
 output.write_text('const rallyMotion = '+json.dumps(data,separators=(',',':'))+';\n')
 scene.frame_start=0
 scene.frame_end=78

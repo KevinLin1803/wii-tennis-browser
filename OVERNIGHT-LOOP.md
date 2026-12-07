@@ -460,3 +460,7 @@ Weekly usage 92% at both readings. Accept. At six frames before contact, the fre
 ## Pass 45 – Groundstroke free-leg extension at the apex
 
 Weekly usage 92% at both readings. Accept the fractional Blender IK bake. The first bake rounded the new channel to zero, which the pose trace caught. At eight frames after contact the corrected mirrored shoe-height gap fell from 22 to 16 px, or 17 to 6 cm in court space, with identical lateral separation. The independent comparison put both wings within the reference's projected range. All 78 hits and four replays passed in the full game. [Both wings](evidence/overnight/45-extension/accepted/both-wings.mp4).
+
+## Pass 46 – Serve takeoff and trailing leg
+
+Weekly usage 92% to 93%. Accept. A Blender-authored rear-ankle path narrows the lateral ankle gap at serve contact from 41 to 16 cm. At +24 it holds 40 cm of separation instead of collapsing to 15 cm and reopening at +28. The independent review confirmed the left-foot landing and flagged residual sole pitch three to four frames after touchdown. The seeded match passed. [Source, before and updated](evidence/overnight/46-serve/serve.mp4).

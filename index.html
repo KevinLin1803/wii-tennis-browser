@@ -1568,25 +1568,15 @@ function animateTennis(p,dt){
    rotateInWorld(hand,direction,roll*angle*p.hand);
   }
  }
- if(settings.theme==='mii'&&sw?.serviceMotion&&age<.48){
-  // The trailing shoe stays beside the lead shoe through takeoff. The heel
-  // folds only near the apex, then extends towards the turf on the descent.
-  const thigh=m.serveLegs[0].bone,shin=m.serveLegs[1].bone,shoe=m.model.getObjectByName('shoeR');
-  m.g.updateMatrixWorld(true);
-  const hip=thigh.getWorldPosition(new THREE.Vector3()),knee=shin.getWorldPosition(new THREE.Vector3());
-  const ankle=shoe.getWorldPosition(new THREE.Vector3()),lead=frontShoe.getWorldPosition(new THREE.Vector3());
-  const bend=ease(clamp((age-.105)/.095,0,1))*(1-ease(clamp((age-.27)/.18,0,1)));
-  const target=ankle.clone();
-  target.y=lead.y-.015+.10*bend;
-  target.x=lerp(lead.x+.11*p.hand,hip.x+.16*p.hand,bend);
-  target.z=lerp(lead.z+.06,hip.z+.14,bend);
-  const axis=target.clone().sub(hip),upper=hip.distanceTo(knee),lower=knee.distanceTo(ankle);
-  const length=clamp(axis.length(),Math.abs(upper-lower)+.001,upper+lower-.001);axis.normalize();
-  const pole=new THREE.Vector3(.07*p.hand,0,-1);pole.addScaledVector(axis,-pole.dot(axis)).normalize();
-  const along=(upper*upper-lower*lower+length*length)/(2*length);
-  const kneeGoal=hip.clone().addScaledVector(axis,along).addScaledVector(pole,Math.sqrt(Math.max(0,upper*upper-along*along)));
-  const weight=ease(clamp(age/.055,0,1))*(1-ease(clamp((age-.38)/.10,0,1)));
-  aimCourtJoint(thigh,shin,kneeGoal,weight);aimCourtJoint(shin,shoe,target,weight);
+ if(settings.theme==='mii'&&(launch||(sw?.serviceMotion&&age<.57))){
+  // Gather through takeoff, then carry the rear shoe outside the lead until touchdown.
+  const time=sw?.serviceMotion?age:launch.age-serveLead;
+  const [width,height,depth]=rallyPose(rallyMotion.serveFeet,4+time*60);
+  const lead=frontShoe.getWorldPosition(new THREE.Vector3());
+  const target=lead.add(new THREE.Vector3(p.hand*width,height,depth));
+  const weight=ease(clamp(1+time/serveLead,0,1))*(1-ease(clamp((time-.41)/.15,0,1)));
+  const shoe=m.model.getObjectByName('shoeR');
+  placeCourtAnkle(m.serveLegs[0].bone,m.serveLegs[1].bone,shoe,target,new THREE.Vector3(.07*p.hand,0,-1),weight);
  }
  // Rigid shoes follow their ankle bones. Raise the stance only by the lowest
  // rendered vertex's penetration, before solving racket/ball contact.
