@@ -20,6 +20,8 @@ poses = {
 }
 channels = [('torso',(0,0,1)),('thigh.R',(1,0,0)),('thigh.L',(1,0,0)),
             ('shin.R',(1,0,0)),('shin.L',(1,0,0))]
+# Abduction at the free hip during the approach, strike and recovery.
+free_hip_keys = {0:0,12:17,21:23,28:8,33:36,40:67,50:49,64:18,78:0}
 data = {}
 for name, keys in poses.items():
     rig.animation_data_clear()
@@ -33,6 +35,9 @@ for name, keys in poses.items():
                 # Bank over the support leg as the racket rises through the finish.
                 bank=bone.bone.matrix_local.to_quaternion().inverted() @ Vector((0,-1,0))
                 bone.rotation_quaternion = Quaternion(bank,math.radians(.92*yaw)) @ bone.rotation_quaternion
+            if bone_name=='thigh.R' and name=='stroke':
+                lateral=bone.bone.matrix_local.to_quaternion().inverted() @ Vector((0,-1,0))
+                bone.rotation_quaternion = Quaternion(lateral,math.radians(free_hip_keys[frame])) @ bone.rotation_quaternion
             bone.keyframe_insert('rotation_quaternion',frame=frame,group=bone_name)
         rig.location.z=origin.z+lift
         rig.keyframe_insert('location',frame=frame)
@@ -52,7 +57,11 @@ for name, keys in poses.items():
         bank_axis=torso.bone.matrix_local.to_quaternion().inverted() @ Vector((0,-1,0))
         q=torso.rotation_quaternion
         bank=2*math.atan2(Vector((q.x,q.y,q.z)).dot(bank_axis),q.w)
-        samples.append([round(v,6) for v in (angles[0],-angles[1],rig.location.z-origin.z,bank)])
+        hip=rig.pose.bones['thigh.R']
+        axis=hip.bone.matrix_local.to_quaternion().inverted() @ Vector((0,-1,0))
+        q=hip.rotation_quaternion
+        kick=2*math.atan2(Vector((q.x,q.y,q.z)).dot(axis),q.w)
+        samples.append([round(v,6) for v in (angles[0],-angles[1],rig.location.z-origin.z,bank,kick)])
     data[name]=samples
     rig.location=origin
 output.write_text('const rallyMotion = '+json.dumps(data,separators=(',',':'))+';\n')

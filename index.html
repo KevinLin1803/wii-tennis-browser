@@ -990,7 +990,7 @@ function animateTennis(p,dt){
   const duration=m.action.getClip().duration;
   m.action.time=Math.min(duration,contactFrameTime+phase);
   m.mixer.update(dt);
-  const [coil,bend,,bank]=rallyPose(rallyMotion.stroke,33+phase*60);
+  const [coil,bend,,bank,kick]=rallyPose(rallyMotion.stroke,33+phase*60);
   const torso=m.trunk ||= m.model.getObjectByName('torso');
   m.trunkRest=torso.quaternion.clone();
   rotateInWorld(torso,new THREE.Vector3(0,1,0),coil*(backhand?-1:1)*p.hand);
@@ -1000,6 +1000,11 @@ function animateTennis(p,dt){
    for(const {bone,base} of m.serveLegs){
     base.copy(bone.quaternion);
     rotateInWorld(bone,axis.clone(),bend*(bone.name.startsWith('shin')?1.6:-.8));
+    if(bone.name.startsWith('thigh')){
+     const free=bone.name===(backhand?'thighL':'thighR');
+     const outward=side(p.team)*p.hand*(backhand?-1:1);
+     rotateInWorld(bone,new THREE.Vector3(0,0,1),outward*kick*(free?1:-.22));
+    }
    }
   }
   m.racketCarry=null;

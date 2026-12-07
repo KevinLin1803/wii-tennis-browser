@@ -420,3 +420,7 @@ Weekly usage 77% → 81%, cost four points. Compared CFgqSekt-SA 00:42.62, 00:45
 The guard returned exit 2 before pass 36. Weekly usage is 81%, leaving 19%. Reserving the last pass's four points reaches the user's 85% ceiling. Passes 32–35 were accepted locally. No push.
 
 The remaining visible gaps are the racket inclination and trailing heel at 00:46.30–00:46.37, the upper gallery seat texture and recessed glass around 00:45.23, and some individual hair silhouettes in the far-left row at 00:47.58. The venue remains under the 98-point target. Scores are scoped to the ten-second adaptation and retain the four selected player identities. The final regression used keyboard autoplay. Its 91.78-second match and 600-frame side-by-side are linked above.
+
+## Pass 36 – Groundstroke stance and free leg
+
+Weekly usage 86% to 87%. Accept. The independent review aligned the near forehand at CFgqSekt-SA 62.696 s to game frame 665. Contact shoe separation grew from about 11 to 30 pixels. The raised shoe still overshoots vertically in the follow-through. Blender hip rotation is mirrored for the opposite stroke. The seeded game ended 4–0 with 78 contacts, four replays and identical point and shot timing. [Three-way comparison](evidence/overnight/36-rally-feet/footwork.mp4).
