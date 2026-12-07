@@ -144,6 +144,24 @@ for f in range(serve_keys[-1][0]+1):
     x,y,z=target.location
     samples.append([round(v,6) for v in (x,z,-y)])
 data['serveFeet']=samples
+# Last traveling volley step. X is the distance between ankles along travel,
+# Z is trailing heel clearance, and Y blends the step in and out of the clip.
+step=bpy.data.objects.new('Traveling volley step',None)
+scene.collection.objects.link(step)
+step.empty_display_size=.08
+step_keys=[(0,.28,0,0),(4,.47,.07,.68),(8,.64,.12,1),
+           (11,.65,.13,1),(14,.56,.09,1),(17,.17,.025,1),
+           (18,.14,.016,.9),(20,.19,.008,.55),(21,.20,0,0)]
+for f,width,height,weight in step_keys:
+    step.location=(width,weight,height)
+    step.keyframe_insert('location',frame=f)
+step.animation_data.action.name='Last step into the volley'
+samples=[]
+for f in range(step_keys[-1][0]+1):
+    scene.frame_set(f)
+    width,weight,height=step.location
+    samples.append([round(v,6) for v in (width,height,weight)])
+data['volleyStep']=samples
 output.write_text('const rallyMotion = '+json.dumps(data,separators=(',',':'))+';\n')
 scene.frame_start=0
 scene.frame_end=78

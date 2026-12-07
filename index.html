@@ -1657,6 +1657,24 @@ function animateTennis(p,dt){
  // Give both feet to the volley as the player gathers, including mid-turn.
  const pivotBlend=sw?.volley?swingBlend:netPrep?incomingBlend:1;
  applyCourtFootwork(p,gait,gaitWeight,pivotBlend);
+ if(netPrep&&!sw&&netTime<.35){
+  const [width,heel,blend]=rallyPose(rallyMotion.volleyStep,21-netTime*60);
+  const weight=blend*ease(clamp((gait.speed-.12)/.95,0,1));
+  if(weight>.001){
+   const shoes=[m.model.getObjectByName('shoeR'),m.model.getObjectByName('shoeL')];
+   const positions=shoes.map(shoe=>shoe.getWorldPosition(new THREE.Vector3()));
+   const center=positions[0].clone().lerp(positions[1],.5);
+   const leadSide=gait.direction.x*rside(p)>=0?0:1;
+   for(let i=0;i<2;i++){
+    const dst=positions[i].clone(),lead=i===leadSide;
+    const along=dst.clone().sub(center).dot(gait.direction);
+    dst.addScaledVector(gait.direction,(lead?.5:-.5)*width-along);
+    dst.y+=clamp((lead?.008:heel)-lowestSole(m,shoes[i]),-.18,.16);
+    const pole=new THREE.Vector3(gait.direction.x*.45,0,-side(p.team));
+    placeCourtAnkle(m.serveLegs[2*i].bone,m.serveLegs[2*i+1].bone,shoes[i],dst,pole,weight);
+   }
+  }
+ }
  if(sw?.wide&&!sw.puffed&&sw.t>=.18){
   const left=m.model.getObjectByName('shoeL').getWorldPosition(new THREE.Vector3());
   const right=m.model.getObjectByName('shoeR').getWorldPosition(new THREE.Vector3());

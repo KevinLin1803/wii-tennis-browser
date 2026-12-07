@@ -464,3 +464,7 @@ Weekly usage 92% at both readings. Accept the fractional Blender IK bake. The fi
 ## Pass 46 – Serve takeoff and trailing leg
 
 Weekly usage 92% to 93%. Accept. A Blender-authored rear-ankle path narrows the lateral ankle gap at serve contact from 41 to 16 cm. At +24 it holds 40 cm of separation instead of collapsing to 15 cm and reopening at +28. The independent review confirmed the left-foot landing and flagged residual sole pitch three to four frames after touchdown. The seeded match passed. [Source, before and updated](evidence/overnight/46-serve/serve.mp4).
+
+## Pass 47 – Last traveling step into the volley
+
+Weekly usage 93% to 94%. Accept the planned traveling volley. At game frame 1239 the ankle span 12 frames earlier grew from 6 to 59 cm, then narrowed to 17 cm four frames before contact. The separate reviewer measured an 8 to 17 px increase in the stride at −8. The gather still reopens sharply in the last pre-contact frame. At the second sampled volley (4469), the pre-contact stride remained narrow. Both preserved their airborne scissor at +4. The full 4–0 game passed with 78 hits and four replays. [Side-by-side review](evidence/overnight/47-volley-step/footwork-review.mp4).
