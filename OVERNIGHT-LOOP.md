@@ -358,3 +358,17 @@ Compared CFgqSekt-SA 00:38–00:48 against a deterministic opening with Matt and
 Court and cards each passed at 96.4/100. The full-window Mii review scored 89.9, primarily because the net players and server recover on different paths. The stadium still scored 94.9 on the previous iteration. Accepted the gameplay checkpoint as a visible improvement. The four-way target remains open. The keyboard playthrough reached 4–1 in 5,997 frames, 99.95 s, with five completed replays, 66 measured contacts, one wide return and zero captured errors.
 
 [Ten-second comparison](evidence/overnight/29-opening/checkpoint-comparison.mp4) · [Reference / before / current](evidence/overnight/29-opening/checkpoint.jpg) · [Full regression](evidence/overnight/29-opening/checkpoint-game.mp4) · [Court](evidence/overnight/29-opening/court-review.md) · [Player descriptions](evidence/overnight/29-opening/descriptions-review.md) · [Mii motion](evidence/overnight/29-opening/mii-checkpoint.md)
+
+## Pass 30 – Spectator materials and Mii movement through the first return
+
+Compared CFgqSekt-SA 00:38–00:48. Weekly usage 55% → 60%. Registered the backcourt runner and both net players to the painted court through the first return. Replaced the server's instant reversal with a planted turn and made the net players cover their own lanes in response to the serve bounce. The first return aims into the opening away from the net partner. The revised server X at three sampled frames was +1.33, +0.12 and +1.16 m versus approximately +1.4, +0.16 and +1.0 m in the source.
+
+Baked the serve shoulder motion on Matt's rig in Blender and checked jump height, airborne finish, trailing shoe and return preparation in the game. Corrected the shirt back lighting, racket silhouette and upcourt shadow. The full-size lineup now dissolves over the actual players. Rejected the shrinking portrait transition, an early return test that relied on a flag cleared at the bounce, and a gallery test that displayed two missing heads. Validated the eight-style, eight-angle spectator asset in the final game capture.
+
+## Stop summary – ten-second Mii opening
+
+The four independent category reviews each cleared 95/100 on the requested excerpt. Court 96.4, Mii descriptions 97.2, background materials 95.13 and Mii presentation 95.1. The original plays on the left in the comparison. The game supplied 600 distinct rendered frames; the reference keeps its native cadence. Original player identities and the menu/controller selection flow are outside the comparison. The largest motion residual is the racket path from the top of the serve through the left cheek and its angle entering the first return. Front-row spectator gaze, recessed windows and fine baseline paint also differ.
+
+The final seeded keyboard playthrough finished 4–0 with four completed replays, 56 contacts, and zero captured runtime errors in 5,507 frames. It exercised regular groundstrokes, volleys and a wide return. Webcam controls were not tested. The weekly reading moved from 46% to 60% across the two passes. Both passes were accepted locally.
+
+[Ten-second 60 fps comparison](evidence/overnight/29-opening/opening-comparison.mp4) · [Reference, before and after](evidence/overnight/29-opening/final-comparison.jpg) · [Four reviews](evidence/overnight/29-opening/final-review.md) · [Mii motion detail](evidence/overnight/29-opening/mii-final.md) · [Blender shoulder study](evidence/overnight/29-opening/blender-shoulder-study.jpg) · [Full regression](evidence/overnight/29-opening/full-game.mp4).
