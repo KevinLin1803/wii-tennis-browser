@@ -3584,7 +3584,10 @@ const Replay={HZ:30,SEC:5,SLOW:.65,on:false,buf:[],n:0,head:0,acc:0,nodes:[],key
 let lastT=performance.now(),acc=0;
 function frame(now){requestAnimationFrame(frame);const dt=Math.min(.05,(now-lastT)/1000);lastT=now;restoreLineup();
  if(Replay.on){Replay.update(S.paused?0:dt);renderer.render(scene,camera);return} // game time is frozen while the replay plays
- if(!S.paused&&S.state!=='menu'){acc+=dt;while(acc>=DT&&!Replay.on){step(DT);acc-=DT}}
+ // Run the nearest whole number of physics steps for this frame. Stepping only
+ // on a full remainder made a 60 Hz frame alternate between one, two and three
+ // steps, which showed as a stutter in every moving player.
+ if(!S.paused&&S.state!=='menu'){acc+=dt;while(acc>=DT/2&&!Replay.on){step(DT);acc-=DT}}
  if(Replay.on){acc=0;renderer.render(scene,camera);return} // replay began this frame: freeze the live scene as it is
  animate(S.paused?0:dt,now/1000);
  if(!S.paused&&(S.state==='toss'||S.state==='rally'||S.state==='between'))Replay.record(dt);
