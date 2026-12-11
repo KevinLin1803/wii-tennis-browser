@@ -288,7 +288,6 @@ body.opening-score .score-head img{height:14.12vh;top:-2.25vh}
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/SkeletonUtils.js"></script>
 <script src="models/mii/lineup-motion.js"></script>
-<script src="models/mii/rally-motion.js"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -522,6 +521,13 @@ function buildMiiPlayer(o,tpl){
  return{g,legs,yaw,pitch,off,head};
 }
 let downloadedRacket,silverRacketFrame;
+// Racket mounts were measured on the old rest pose. The rebind moved the racket hand
+// onto the new wrist (rackMove), so carry them along and attach them to that bone.
+function restToHand(model,hand,matrix){
+ model.updateMatrixWorld(true);
+ const move=new THREE.Matrix4().fromArray(model.userData.rackMove);
+ return hand.matrixWorld.clone().invert().multiply(move).multiply(matrix);
+}
 function fitRacket(model,team){
  const grip=model.getObjectByName('Racket_grip');
  if(!grip || !grip.skeleton)return;
@@ -532,7 +538,8 @@ function fitRacket(model,team){
  mount.rotation.set(.12,0,.39);
  mount.scale.setScalar(10.2);
  mount.rotateY(Math.PI/2);
- mount.applyMatrix4(skeleton.boneInverses[boneIndex]);
+ mount.updateMatrix();
+ restToHand(model,skeleton.bones[boneIndex],mount.matrix).decompose(mount.position,mount.quaternion,mount.scale);
  const sweetSpot=new THREE.Object3D();
  sweetSpot.position.y=.078;
  mount.add(sweetSpot);
@@ -569,11 +576,13 @@ function fitRacket(model,team){
    downloadedRacket.userData.clearanceSamples=points;
   }
 }
-// Blender contact-path samples at 60 Hz, frames -9 through +6.
- // Each pair is setback along the incoming flight and influence on the hand.
-const wideContactPath=[[0.22, 0.0], [0.2165, 0.0273], [0.2064, 0.1103], [0.1906, 0.2506], [0.17, 0.45], [0.1451, 0.6946], [0.1153, 0.9084], [0.08, 1.0], [0.0396, 1.0], [0.0, 1.0], [-0.0332, 0.9581], [-0.06, 0.82], [-0.0813, 0.5836], [-0.097, 0.3137], [-0.1067, 0.092], [-0.11, 0.0]];
-const tennisContact={Forehand:8/30,Backhand:8/30,Serve:20/30};
-const tennisClips=['Idle','RunForward','LateralRecovery',...Object.keys(tennisContact)];
+// Clips come only from the rebound players (blender/mii/players/rebind_players.py).
+// Racket-ball contact in each swing clip, read from the racket-head path (24 fps source).
+// Forehand meets the ball early in the clip, racket level out to the right at the waist (as in the reference), not upright by the head.
+const swingContact={forehand:.035,backhand:.14,forehand_wide_lunge:.06,backhand_wide_lunge:.125,serve_swing_overhead:.145};
+const skeletonClips=['idle_calm','idle_stand','ready_stance_low','ready_stance','ready_turned_forehand','ready_turned_backhand',
+ ...Object.keys(swingContact),'serve_ball_toss','serve_stance_holding_ball','celebrate_jump','celebrate_clap',
+ ...['left','right'].flatMap(s=>['facing_front','side_on'].flatMap(f=>['shuffle_'+s+'_'+f,'shuffle_'+s+'_'+f+'_low']))];
 function addMonkeyAppearance(model,o){
  const head=model.getObjectByName('Head'),pelvis=model.getObjectByName('Rounded_pelvis');
  const fur=({You:0x98542e,Pip:0xce8650,Rook:0x68402f,Tess:0xb86d47})[o.name] || 0x98542e;
@@ -698,8 +707,8 @@ function dressMiiHead(model,id){
 // Match kit swatches from the 0:41 lineup under the club lights.
 const presentationShirts={You:0x953723,Pip:0x953723,Rook:0xb9a62a,Tess:0x2c4670};
 function buildTennisPlayer(o,tpl){
- const rosterModel=settings.theme==='mii'&&playerModels[o.name];
- const g=new THREE.Group(),model=THREE.SkeletonUtils.clone(rosterModel||tpl.scene);
+ const rosterModel=settings.theme==='mii';
+ const g=new THREE.Group(),model=THREE.SkeletonUtils.clone(playerModels[o.name]||tpl.scene);
  const colours={Tennis_shirt:o.shirt,Rounded_pelvis:o.shorts,Head:o.skin,Nose:o.skin,
   Hair:o.hair,Racket_frame:o.racket,Racket_shaft:o.racket};
  model.traverse(n=>{
@@ -725,7 +734,7 @@ function buildTennisPlayer(o,tpl){
  const handIndex=grip.geometry.attributes.skinIndex.getX(0);
  const handBone=grip.skeleton.bones[handIndex];
  const strings=new THREE.Object3D();
- strings.position.set(-.635,1.598,.185).applyMatrix4(grip.skeleton.boneInverses[handIndex]);
+ strings.position.set(-.635,1.598,.185).applyMatrix4(restToHand(model,handBone,new THREE.Matrix4()));
  handBone.add(strings);model.userData.strings=strings;
  if(downloadedRacket) fitRacket(model,o.team);
  // The exported character faces +Z with its right hand at -X.
@@ -738,8 +747,21 @@ function buildTennisPlayer(o,tpl){
 function playTennis(m,key,name,{time=0,rate=1,loop=false,fade=0}={}){
  if(m.animationKey===key)return;
  const previous=m.action,action=m.actions[name];
+ if(previous===action&&action.isRunning()){
+  // Same clip under a new name (wind-up into swing): keep any blend that is still fading in.
+  action.setLoop(loop?THREE.LoopRepeat:THREE.LoopOnce,loop?Infinity:1);
+  action.clampWhenFinished=!loop;action.time=time;action.timeScale=rate;
+  m.animationKey=key;return;
+ }
+ // Out of a swing the racket travels about a metre back to ready: blend over 0.3 s so it is seen moving.
+ const fromSwing=typeof m.animationKey==='object';
+ if(fade&&fromSwing)fade=Math.max(fade,.3);
  if(previous&&previous!==action){
-  if(fade)previous.fadeOut(fade);else previous.stop();
+  // A swing keeps moving while it fades out, so the follow-through never freezes. Past a high finish
+  // it settles slowly, so the clip's sag below the finish doesn't show through the blend.
+  if(fromSwing&&fade)previous.timeScale=swingFinish[previous.getClip().name]!=null?.3:1;
+  // three.js fadeOut() always starts from full weight, which pops a clip that was still blending in.
+  if(fade)previous._scheduleFading(fade,previous.getEffectiveWeight(),0);else previous.stop();
  }
  action.reset();
  action.setLoop(loop?THREE.LoopRepeat:THREE.LoopOnce,loop?Infinity:1);
@@ -750,45 +772,13 @@ function playTennis(m,key,name,{time=0,rate=1,loop=false,fade=0}={}){
  if(fade&&previous&&previous!==action)action.fadeIn(fade);
  m.action=action;m.animationKey=key;
 }
-// Phase, hand offset (right/up/back), string-bed direction (right/up/back).
-// Matt’s shoulder-drop curve, baked from the Blender torso at three-frame intervals (60 fps).
-const serveShoulderDrop=[0.0, 0.0322, 0.11, 0.2079, 0.3094, 0.4, 0.465, 0.49, 0.46, 0.3876, 0.3016, 0.2234, 0.1617, 0.1172, 0.08, 0.0427, 0.0124, 0.0];
-const serveWindback=[
- [0,.25,.60,.02,1,.02,0],
- [.20,.21,.59,.06,1,-.04,.12],
- [.38,.12,.57,.13,.81,-.26,.52],
- [.54,-.05,.57,.18,.20,-.10,.97],
- [.66,-.23,.60,.20,-.18,.64,.74],
- [.82,-.25,.62,.18,-.19,.74,.65],
- [1,.19,1.67,-.12,.10,.98,-.12]
-];
 // Source frames: planted at 7, rising at 8, contact at 9, apex around 14, lead foot down at 24.
 const tossRiseTime=.50,tossHeight=1.327;
 const tossGravity=2*tossHeight/(tossRiseTime*tossRiseTime),tossSpeed=tossGravity*tossRiseTime;
-const serveLead=4/60,servePeak=13/60,serveAir=33/60;
-function serveHeight(age){
- const phase=age<=servePeak?1-age/servePeak:(age-servePeak)/(serveAir-servePeak);
- return .46*Math.max(0,1-phase*phase);
-}
-// One complete left/right cycle covers about 1.55 m at the reference running speed.
-function sampleCourtGait(p,dt){
- const m=p.mesh;
- const g=m.gait ||= {x:p.pos.x,z:p.pos.z,phase:0,weight:0,speed:0,
-  direction:new THREE.Vector3(),feet:[]};
- const dx=p.pos.x-g.x,dz=p.pos.z-g.z,travel=Math.hypot(dx,dz);
- g.x=p.pos.x;g.z=p.pos.z;
- if(travel>Math.max(.55,dt*12)||dt<=0){g.speed=0;g.weight=0;g.phase=0;g.feet.forEach(f=>f.planted=false);return g}
- const speed=travel/dt,moving=travel>.0001;
- const changing=moving&&g.direction.lengthSq()>.5&&(dx*g.direction.x+dz*g.direction.z)<-.25*travel;
- if(changing)g.feet.forEach(f=>f.planted=false);
- if(moving)g.direction.set(dx/travel,0,dz/travel);
- g.speed=lerp(g.speed,speed,1-Math.exp(-16*dt));
- const desired=moving?clamp(g.speed/.85,0,1):0;
- g.weight=lerp(g.weight,desired,1-Math.exp(-(moving?25:17)*dt));
- g.cycle=clamp(.72+.21*g.speed,.78,1.68);
- g.phase=(g.phase+travel/g.cycle)%1;
- return g;
-}
+const serveLead=4/60,servePeak=13/60;
+// The server stays planted only until the serve clip ends (0.23 s after contact), then moves off.
+const serveLand=.2;
+const tossLoadAt=.36,tossLoadTime=.22;
 function aimCourtJoint(bone,end,worldPoint,blend){
  const parent=bone.parent,at=bone.position;
  const from=parent.worldToLocal(end.getWorldPosition(new THREE.Vector3())).sub(at).normalize();
@@ -797,986 +787,165 @@ function aimCourtJoint(bone,end,worldPoint,blend){
  bone.quaternion.slerp(aim,blend);
  bone.updateWorldMatrix(false,true);
 }
-function placeCourtAnkle(thigh,shin,shoe,ankle,pole,weight){
-  const hip=thigh.getWorldPosition(new THREE.Vector3()),knee=shin.getWorldPosition(new THREE.Vector3());
-  const upper=hip.distanceTo(knee),lower=knee.distanceTo(shoe.getWorldPosition(new THREE.Vector3()));
-  const axis=ankle.clone().sub(hip),dist=clamp(axis.length(),Math.abs(upper-lower)+.0001,upper+lower-.0001);
-  axis.normalize();
-  pole.addScaledVector(axis,-pole.dot(axis)).normalize();
-  const along=(upper*upper-lower*lower+dist*dist)/(2*dist);
-  const kneeGoal=hip.clone().addScaledVector(axis,along).addScaledVector(pole,Math.sqrt(Math.max(0,upper*upper-along*along)));
-  aimCourtJoint(thigh,shin,kneeGoal,weight);
-  aimCourtJoint(shin,shoe,ankle,weight);
+// Turn side-on this long before contact, then run the swing clip into the ball.
+// Strings at contact, measured in play with no body correction (median over a 75 s bot round): metres toward the racket side (backhand: across), and ahead.
+const strikeReach=(pt,stroke)=>stroke==='forehand'?[1.05,.67]:[-.37,.96];
+const strikeHeight={forehand:.91,backhand:.84};
+// The forehand ends on its high finish over the left shoulder, held briefly, instead of the clip's sag to the hip.
+// Where each groundstroke reaches its high finish. Past it the forehand sags across the hips and the
+// backhand holds, then snaps sideways at the clip's end, so both hand over to the next pose here.
+const swingFinish={forehand:.19,backhand:.30};
+// How long after contact the body stays planted: until the swing hands over, a moment early so the
+// player is already moving (and stepping) as the swing blends out, instead of standing still.
+const plantedAfterContact=name=>swingFinish[name]!=null?swingFinish[name]-swingContact[name]-.03:.38;
+const prepWindow=.55,celebrateJump=.29;
+// Hold one clip frame: the game moves the playhead itself.
+function holdClip(m,key,name,time,fade){
+ playTennis(m,key,name,{rate:0,fade});
+ m.action.time=clamp(time,0,m.action.getClip().duration);
 }
-function applyCourtFootwork(p,g,weight,pivotBlend){
- // A traveling turn keeps its stance foot planted on the court.
- const pivotWeight=g.pivot?pivotBlend*(1-ease(clamp((g.speed-.12)/.65,0,1))):0;
- weight=Math.max(weight,pivotWeight);
- if(weight<.015){g.feet.forEach(f=>f.planted=false);return}
- const m=p.mesh,dir=g.direction;
+// Looping poses (steps, ready, idle) hold at least 0.18 s, so they never flicker between each other.
+function playBase(m,key,name,opts){
+ const now=performance.now()/1000;
+ if(m.animationKey!==key&&m.baseKey===m.animationKey&&now-m.baseAt<.18)return;
+ if(m.animationKey!==key){m.baseKey=key;m.baseAt=now}
+ playTennis(m,key,name,opts);
+}
+// Clip time while the ball makes its last approach: the clip plays at its own speed, started so that
+// its contact frame lands as the ball arrives. Before the clip's first frame it blends in from the turned-ready pose.
+function swingInto(name,untilContact){
+ return Math.max(0,swingContact[name]-untilContact);
+}
+const lateHold=.1;
+// The last clip time a swing shows before handing over to the next pose.
+const swingEnd=(m,name)=>swingFinish[name]??m.actions[name].getClip().duration;
+const swingBlendIn=.12;
+const swingStartsIn=name=>swingContact[name]+swingBlendIn;
+function swingClip(type,wide){
+ if(type==='serve')return 'serve_swing_overhead';
+ const side=type==='backhand'?'backhand':'forehand';
+ return wide?side+'_wide_lunge':side;
+}
+// The characters move only by their clips. Near contact only the drawn ball is eased onto the strings,
+// and on the hit frame it is drawn there before flying off, so the racket is seen to strike it.
+function meetBall(m,point,fromContact){
+ const strings=m.model.userData.strings;
  m.g.updateMatrixWorld(true);
- // A shorter support phase at speed leaves a brief flight between alternating plants.
- const support=lerp(.46,.34,clamp(g.speed/4,0,1));
- for(let i=0;i<2;i++){
-  const thigh=m.serveLegs[i*2].bone,shin=m.serveLegs[i*2+1].bone;
-  let foot=g.feet[i];
-  if(!foot){
-   const shoe=m.model.getObjectByName(i?'shoeL':'shoeR'),sk=m.model.getObjectByName('Head').skeleton;
-   const bind=sk.boneInverses[sk.bones.indexOf(shoe)].clone().invert();
-   const mesh=m.model.getObjectByName(i?'Tennis_shoeL':'Tennis_shoeR');
-   let sole=.058;
-   if(mesh?.geometry){
-    mesh.geometry.computeBoundingBox();
-    sole=bind.elements[13]-mesh.geometry.boundingBox.min.y;
-   }
-   foot=g.feet[i]={shoe,bind,sole,base:shoe.quaternion.clone(),anchor:new THREE.Vector3(),planted:false};
+ const at=strings.getWorldPosition(new THREE.Vector3());
+ if(fromContact>0){
+  let fix=m.contactFix;
+  if(!fix||fix.point.distanceToSquared(point)>.01){
+   const gap=at.clone().sub(ball.pos);
+   fix=m.contactFix={point:new THREE.Vector3(point.x,point.y,point.z),start:fromContact,leave:gap.length()<.5?gap:new THREE.Vector3()};
   }
-  const {shoe,anchor}=foot;foot.base.copy(shoe.quaternion);
-  const phase=(g.phase+i*.5)%1,stance=phase<support;
-  const step=g.cycle*support;
-  const lateral=(i?-1:1)*rside(p)*.094;
-  const neutral=new THREE.Vector3(p.pos.x+lateral,foot.sole,p.pos.z);
-  const u=clamp((phase-support)/(1-support),0,1);
-  const swing=u*u*(3-2*u);
-  let ankle;
-  if(stance){
-   if(!foot.planted)anchor.copy(neutral).addScaledVector(dir,step*.5-phase*g.cycle);
-   ankle=anchor.clone();
-  }else{
-   // Smooth world-space swing has zero speed at lift-off and touchdown.
-   ankle=neutral.addScaledVector(dir,-step*.5-u*(1-support)*g.cycle+swing*g.cycle);
-   ankle.y+=Math.sin(Math.PI*u)**1.35*lerp(.07,.18,clamp(g.speed/4,0,1));
-  }
-  if(pivotWeight>0){
-   const step=g.pivot,leading=(i===0)===(step.delta>0);
-   const progress=clamp(step.t*2-(leading?0:1),0,1);
-   const angle=step.from+step.delta*ease(progress);
-   const pivotAnkle=new THREE.Vector3(p.pos.x+lateral*Math.cos(angle),foot.sole+.10*Math.sin(Math.PI*progress),
-    p.pos.z-lateral*Math.sin(angle));
-   ankle.lerp(pivotAnkle,pivotWeight);
-  }
-  foot.planted=stance;
-  const pole=new THREE.Vector3(dir.x*.55,0,-side(p.team)+dir.z*.45);
-  placeCourtAnkle(thigh,shin,shoe,ankle,pole,weight);
-  // Keep a level sole in stance; flex the foot only while it clears the court.
-  const bindWorld=m.model.matrixWorld.clone().multiply(foot.bind);
-  const roll=new THREE.Matrix4().makeRotationAxis(new THREE.Vector3(dir.z,0,-dir.x),stance||g.pivot?0:-.52*Math.sin(2*Math.PI*u));
-  const local=shoe.parent.matrixWorld.clone().invert().multiply(roll).multiply(bindWorld);
-  const q=new THREE.Quaternion();local.decompose(new THREE.Vector3(),q,new THREE.Vector3());
-  shoe.quaternion.slerp(q,weight);
+  const release=clamp((fromContact-fix.start)/.05,0,1);
+  if(release<1)m.ballPull=fix.leave.clone().multiplyScalar(1-release);
+  return;
  }
-}
-// Solve in the monkey torso's rest mesh coordinates after the mixer, contact
-// retargeting and follow-through have all contributed their final pose.
-function clearMonkeyGrip(m,swing,dt){
- const torso=m.model.userData.monkeyTorso;
- if(!torso||!downloadedRacket)return;
- const hand=m.handBone,mount=m.model.userData.strings.parent;
- if(!m.gripProbes){
-  const mesh=m.model.getObjectByName('Floating_handR'),a=mesh.geometry.attributes;
-  const bind=mesh.skeleton.boneInverses[a.skinIndex.getX(0)].clone().multiply(mesh.bindMatrix);
-  const points=downloadedRacket.userData.clearanceSamples.map(v=>v.clone().applyMatrix4(mount.matrix));
-  for(let i=0;i<a.position.count;i++)points.push(new THREE.Vector3().fromBufferAttribute(a.position,i).applyMatrix4(bind));
-  m.gripProbes={points,matrix:new THREE.Matrix4(),point:new THREE.Vector3(),push:0};
- }
- const probes=m.gripProbes,v=probes.point;
- hand.updateWorldMatrix(true,false);torso.updateWorldMatrix(true,false);
- probes.matrix.copy(torso.matrixWorld).invert().multiply(hand.matrixWorld);
- let push=0;
- for(const sample of probes.points){
-  v.copy(sample).applyMatrix4(probes.matrix);
-  const y=(v.y-.815)/.408,width=1-.14*y,section=1-y*y-(v.x/(.26*width))**2;
-  if(section>0)push=Math.max(push,-.045+.212*width*Math.sqrt(section)-v.z);
- }
- probes.push=Math.max(push,probes.push*Math.exp(-26*dt));
- if(probes.push<.0001)return;
- const origin=torso.getWorldPosition(new THREE.Vector3());
- const target=torso.localToWorld(v.set(0,0,probes.push));
- const worldOffset=target.clone().sub(origin);
- hand.position.add(hand.parent.worldToLocal(target).sub(hand.parent.worldToLocal(origin)));
- // At impact the strings stay on the ball. Release the stance adjustment
- // as the racket travels away into the follow-through.
- if(swing?.impact)m.g.position.addScaledVector(worldOffset,-(1-ease(clamp((swing.t-dt)/.09,0,1))));
-}
-const volleyTransition=[0.0, 0.00685, 0.0291, 0.0693, 0.13, 0.21223, 0.31092, 0.4195, 0.53139, 0.64, 0.73943, 0.82647, 0.89859, 0.95324, 0.98789, 1.0];
-function keepGripInReach(m){
- const hand=m.handBone,parent=hand.parent;
- m.g.updateMatrixWorld(true);
- const grip=hand.getWorldPosition(new THREE.Vector3());
- const chest=m.model.getObjectByName('torso').getWorldPosition(new THREE.Vector3());
- const dx=grip.x-chest.x,dz=grip.z-chest.z,d=Math.hypot(dx,dz);
- if(d<=.72)return;
- // Preserve the world-space contact while sharing the extension with the body.
- const excess=(d-.72)/d;
- m.g.position.x+=dx*excess;m.g.position.z+=dz*excess;
- m.g.updateMatrixWorld(true);hand.position.copy(parent.worldToLocal(grip));
-}
-function lowestSole(m,shoe){
-  if(!m.soleProbes)m.soleProbes=['Tennis_shoeL','Tennis_shoeR'].map(name=>{
-   const shoe=m.model.getObjectByName(name),a=shoe.geometry.attributes,idx=a.skinIndex.getX(0);
-   const points=[];
-   for(let i=0;i<a.position.count;i++)points.push(new THREE.Vector3().fromBufferAttribute(a.position,i).applyMatrix4(shoe.bindMatrix).applyMatrix4(shoe.skeleton.boneInverses[idx]));
-   return {points,bone:shoe.skeleton.bones[idx]};
-  });
-  m.g.updateMatrixWorld(true);
-  let low=Infinity;
-  for(const probe of m.soleProbes){
-   if(shoe&&probe.bone!==shoe)continue;
-   const e=probe.bone.matrixWorld.elements;
-   for(const v of probe.points)low=Math.min(low,e[1]*v.x+e[5]*v.y+e[9]*v.z+e[13]);
-  }
-  return low;
-}
-function rallyPose(curve,frame){
- const f=clamp(frame,0,curve.length-1),i=Math.floor(f);
- const a=curve[i],b=curve[Math.min(i+1,curve.length-1)];
- return a.map((v,k)=>lerp(v,b[k],f-i));
+ // In the last 0.1 s the ball's drawn path bends gently toward the strings.
+ const weight=1-ease(clamp(-fromContact/.1,0,1)),miss=at.sub(point);
+ if(weight>0&&miss.length()<.5)m.ballPull=miss.multiplyScalar(weight);
 }
 function animateTennis(p,dt){
  const m=p.mesh,plan=S.plan;
- let sw=p.swing;
- const gait=sampleCourtGait(p,dt);
- if(m.strokeFeetActive){
-  for(const f of m.strokeFeet)f.bone.quaternion.copy(f.before);
-  m.strokeFeetActive=false;
- }
- for(const f of gait.feet)f.shoe.quaternion.copy(f.base);
- if(m.serveSole){m.serveSole.bone.quaternion.copy(m.serveSole.rest);m.serveSole=null}
- if(m.handRest)m.handBone.position.copy(m.handRest);
- if(m.trailRest)m.trailLeg.position.copy(m.trailRest);
- if(m.serveLegs)for(const joint of m.serveLegs)joint.bone.quaternion.copy(joint.base);
- if(m.headRest){m.serveHead.quaternion.copy(m.headRest);m.serveHead.position.copy(m.neckRest)}
- if(m.trunkRest)m.trunk.quaternion.copy(m.trunkRest);
- if(m.wristRest)m.handBone.quaternion.copy(m.wristRest);
- const tossing=p.human&&S.state==='toss';
- const readyServe=p.human&&S.state==='serveReady';
- const launch=p.serveLaunch;
- const drive=launch?clamp(launch.age/serveLead,0,1):0;
- const phase=tossing?Math.min(.82,clamp((tossSpeed-ball.vel.y)/tossSpeed,0,1))*(1-drive)+drive:0;
- const landing=p.serveLanding;
- 
- const recovery=landing?clamp(landing.t/(serveAir-serveLead),0,1):0;
- const stance=tossing?ease(clamp(phase/.58,0,1)):landing?landing.stance*(1-recovery):0;
- const lift=tossing?drive:0;
- const turn=-1.05*stance*(tossing?1-lift:0);
- // Replay restores quaternions, which can represent a half-turn with nonzero X and Z Euler angles.
- m.g.rotation.set(0,(p.team===0?Math.PI:0)+p.hand*turn,0);
- m.g.position.y=landing?serveHeight(serveLead+landing.t):launch?serveHeight(launch.age):0;
- if(tossing)m.g.position.z-=.055*lift;
- const approaching=plan?.hitter===p&&plan.mode==='ground'&&ball.live&&ball.lastTeam!==p.team&&
-  ball.bounces===1&&Math.abs(ball.vel.z)>.01;
+ let sw=p.swing,assist=null;
+ m.ballPull=null;
+ // The clips carry their own jumps, lunges and turns.
+ m.g.rotation.set(0,p.team===0?Math.PI:0,0);
+ m.g.position.y=0;
+ const incoming=plan?.hitter===p&&ball.live&&ball.lastTeam!==p.team&&ball.bounces<=1&&Math.abs(ball.vel.z)>.01;
  const arrival=Number.isFinite(plan?.arrival)?plan.arrival-S.time:null;
- const estimatedContact=arrival??(approaching?(plan.pt.z-ball.pos.z)/ball.vel.z:Infinity);
- // Keep the racket set while a late human input can still reach the ball.
- const untilContact=approaching?(p===rallyPlayer()&&ball.pos.z-p.pos.z<.9?Math.max(0,estimatedContact):estimatedContact):Infinity;
- const netIncoming=p.role==='front'&&plan?.hitter===p&&plan.mode==='volley'&&ball.live&&ball.lastTeam!==p.team&&ball.bounces===0&&Math.abs(ball.vel.z)>.01;
- const netTime=netIncoming?(arrival??(plan.pt.z-ball.pos.z)/ball.vel.z):Infinity;
- // The arrival estimate can skip ahead by more than a frame near contact.
- // Footwork releases follow this clock, which advances at most one frame per frame.
- let netClock=netTime;
- if(Number.isFinite(netTime)&&m.netClock!=null)netClock=Math.max(netTime,m.netClock-dt);
- m.netClock=Number.isFinite(netTime)?netClock:null;
- // Net partners follow the ball across their shoulder while waiting. As a
- // volley approaches, hand orientation and foot placement return to the clip.
- const watchNet=settings.theme==='mii'&&p.role==='front'&&!sw&&
-  (S.state==='serveReady'||S.state==='toss'||S.state==='rally'||S.state==='lineup');
- const watching=watchNet?ease(clamp((netTime-.36)/.23,0,1)):0;
- // Turn in alternating steps. Each foot finishes its arc before the next lifts.
- gait.pivot=null;
- if(p.role==='front'&&settings.theme==='mii'){
-  const base=p.team===0?Math.PI:0;
-  const tracking=m.tracking ||= {angle:0,step:null};
-  const bearing=Math.atan2(ball.pos.x-p.pos.x,ball.pos.z-p.pos.z)-base;
-  const target=watching*clamp(Math.atan2(Math.sin(bearing),Math.cos(bearing)),-1.45,1.45);
-  const error=target-tracking.angle;
-  if(!tracking.step&&Math.abs(error)>(watching?.16:.015))
-   tracking.step={from:tracking.angle,delta:clamp(error,-.70,.70),t:0};
-  const step=tracking.step;
-  if(step){
-   step.t=Math.min(1,step.t+dt/.32);
-   tracking.angle=step.from+step.delta*ease(step.t);
-   gait.pivot=step;
-   if(step.t===1)tracking.step=null;
+ let untilContact=incoming?(arrival??(plan.pt.z-ball.pos.z)/ball.vel.z):Infinity;
+ // Keep the racket at contact briefly while a late human input can still reach the ball. After that,
+ // with no swing, the stroke plays on through as a miss instead of freezing at contact.
+ if(incoming&&p===rallyPlayer()&&untilContact<0)untilContact=-untilContact<=lateHold?0:untilContact+lateHold;
+ const volleyPlan=plan?.mode==='volley';
+ const strokeSide=volleyPlan?((plan.pt.x-p.target.x)*rside(p)>=0?'forehand':'backhand'):(plan?.stroke==='backhand'?'backhand':'forehand');
+ const wide=!volleyPlan&&!!plan?.wide&&(plan.pt.x-p.pos.x)*rside(p)*(strokeSide==='backhand'?-1:1)>regularGroundstrokeReach;
+ const nextSwing=swingClip(strokeSide,wide);
+ // A quick return can arrive while the last swing is still recovering.
+ if(sw?.impact&&!sw.serviceMotion&&incoming&&untilContact<prepWindow&&sw.t>.3){p.swing=null;sw=null}
+ if(sw){
+  // Keep the clip the player was already swinging into (a lunge stays a lunge).
+  const into=m.lastInto,family=sw.type==='backhand'?'backhand':'forehand';
+  const name=sw.clip ||= (sw.type!=='serve'&&into&&S.time-into.at<.2&&into.name.startsWith(family)?into.name:swingClip(sw.type,sw.wide));
+  // Through contact and on into the follow-through the clip runs at its own speed, as in Blender.
+  // Swung before the ball arrives: carry on from where the forward swing had reached, never back to the start.
+  const time=sw.impact?swingContact[name]+sw.t
+   :incoming&&swingContact[name]?Math.max(sw.t,swingInto(name,untilContact)):sw.t;
+  sw.t+=dt;
+  // A volley is a short punch: past 0.22 s it eases back to ready instead of the full follow-through.
+  // The forehand hands over to the base pose at its high finish; the clip keeps moving while it fades out.
+  const end=swingFinish[name]??m.actions[name].getClip().duration;
+  if(time<end&&!(sw.volley&&sw.t>.22)){
+   holdClip(m,sw,name,time,.06);
+   m.mixer.update(dt);
+   if(sw.impact)assist=[sw.impact,Math.max(1e-4,time-swingContact[name])];
+   // Swung a moment early: keep aiming at the planned contact until the ball is struck.
+   else if(incoming&&plan?.pt)assist=[plan.pt,-Math.max(0,untilContact)];
+   if(assist)meetBall(m,...assist);
+   return;
   }
-  m.g.rotation.y+=tracking.angle;
+  if((!sw.serviceMotion||sw.t>=1.07)&&(!sw.volley||sw.t>=.88)&&(!sw.wide||sw.t>=1.12)){p.swing=null;sw=null}
  }
- const repeatVolley=sw?.volley&&netTime>=0&&netTime<.25;
- const netPrep=(!sw||repeatVolley)&&netTime>=0&&netTime<.32;
- const contactFrameTime=46/60;
- // The predicted intercept is available before the first bounce.
- const groundTime=plan?.hitter===p&&plan.mode==='ground'&&!plan.wide&&ball.live&&ball.lastTeam!==p.team
-  ?(p===rallyPlayer()?Math.max(0,arrival??Infinity):arrival??Infinity):Infinity;
- const incomingRegular=groundTime>=0&&groundTime<contactFrameTime;
- // A quick return can arrive during the previous shot's final settling frames.
- if(incomingRegular&&(sw?.regular||sw?.regularBackhand)&&sw.t>.70){p.swing=null;sw=null}
- const regularPrep=!sw&&incomingRegular;
- if(!regularPrep)m.groundBlend=null;
- if(regularPrep||sw?.regular||sw?.regularBackhand){
-  const backhand=regularPrep?plan.stroke==='backhand':sw.regularBackhand;
-  const name=backhand?'PlantedBackhand':'PlantedForehand';
-  const phase=regularPrep?-groundTime:sw.t;
-  if(regularPrep&&!m.groundBlend&&m.visibleGrip){
-   m.groundBlend={grip:m.visibleGrip,remaining:groundTime};
-   m.approachRoll=lerp(.65,1,clamp(gait.speed/2.5,0,1));
+ // Past a swing's last frame, the base pose below takes over.
+ const camReady=p===(S.state==='rally'?rallyPlayer():you)&&settings.mode==='cam'&&p.ready;
+ const pointAge=S.time-(S.pointAt??-Infinity);
+ const celebrating=S.state==='between'&&S.pointWinner===p.team&&pointAge>=0&&pointAge<1.2&&!Replay.on;
+ // Waiting for the point: the file's own waiting clips. The server holds the racket across the body (ready_stance), as in the original; the others crouch ready.
+ if(p.human&&S.state==='serveReady')playBase(m,'serveWait','ready_stance',{loop:true,fade:.2,rate:.6});
+ else if(p.human&&S.state==='toss'){
+  const launch=p.serveLaunch;
+  if(launch){
+   // Swing on from wherever the load had reached, arriving at contact as the ball is struck.
+   const from=launch.from ??= (m.animationKey==='serveLoad'?m.action.time:0);
+   holdClip(m,'serveSwing','serve_swing_overhead',lerp(from,swingContact.serve_swing_overhead,clamp(launch.age/serveLead,0,1)),0);
+   assist=[ball.pos,launch.age-serveLead];
   }
-  playTennis(m,name,name,{rate:0,fade:regularPrep?.15:0});
-  const duration=m.action.getClip().duration;
-  m.action.time=Math.min(duration,contactFrameTime+phase);
-  m.mixer.update(dt);
-  const [coil,bend,,bank,kick,recovery,roll,heightOffset]=rallyPose(rallyMotion.stroke,33+phase*60);
-  const torso=m.trunk ||= m.model.getObjectByName('torso');
-  m.trunkRest=torso.quaternion.clone();
-  rotateInWorld(torso,new THREE.Vector3(0,1,0),coil*(backhand?-1:1)*p.hand);
-  rotateInWorld(torso,new THREE.Vector3(0,0,1),bank*side(p.team)*(backhand?-1:1)*p.hand);
-  if(m.serveLegs){
-   const axis=new THREE.Vector3(1,0,0).applyQuaternion(m.g.quaternion);
-   for(const {bone,base} of m.serveLegs){
-    base.copy(bone.quaternion);
-    rotateInWorld(bone,axis.clone(),bend*(bone.name.startsWith('shin')?1.6:-.8));
-    if(bone.name.startsWith('thigh')){
-     const free=bone.name===(backhand?'thighL':'thighR');
-     const outward=side(p.team)*p.hand*(backhand?-1:1);
-     rotateInWorld(bone,new THREE.Vector3(0,0,1),outward*(free?kick:recovery));
-    }
+  else{
+   // Seconds since the toss left the hand, read from the ball so it matches the flight.
+   const rise=clamp((tossSpeed-ball.vel.y)/tossSpeed,0,1);
+   const since=rise<1?rise*tossRiseTime:tossRiseTime+Math.sqrt(Math.max(0,2*(S.apex-ball.pos.y)/tossGravity));
+   if(since<tossLoadAt)holdClip(m,'toss','serve_ball_toss',since/tossRiseTime*m.actions.serve_ball_toss.getClip().duration,0);
+   else{
+    // Start loading the racket behind the head while the ball still rises, so the player never freezes
+    // as the ball hangs at the top. The trophy pose is reached just after the apex.
+    const load=clamp((since-tossLoadAt)/tossLoadTime,0,1);
+    holdClip(m,'serveLoad','serve_swing_overhead',(swingContact.serve_swing_overhead-serveLead)*ease(load),.12);
    }
   }
-  m.racketCarry=null;
-  if(regularPrep&&m.groundBlend){
-   const {grip,remaining}=m.groundBlend;
-   blendRacketGrip(m,grip,1-ease(clamp((remaining-groundTime)/.14,0,1)),groundTime);
-  }
-  // Keep the authored arc and fit its contact pose to this rally's intercept.
-  const hand=m.handBone,parent=hand.parent,strings=m.model.userData.strings;
-  m.handRest=hand.position.clone();
-  m.wristRest=hand.quaternion.clone();
-  m.g.updateMatrixWorld(true);
-  if(regularPrep){
-   // Reach for a high or low intercept over the last 12 frames rather than the last 4.
-   const weight=ease(clamp(1-groundTime/.20,0,1));
-   if(weight){
-    const goal=parent.worldToLocal(new THREE.Vector3(plan.pt.x,plan.pt.y,plan.pt.z));
-    hand.position.addScaledVector(goal.sub(parent.worldToLocal(strings.getWorldPosition(new THREE.Vector3()))),weight);
-   }
-  }else{
-   if(!sw.offset)sw.offset=parent.worldToLocal(sw.impact.clone()).sub(parent.worldToLocal(strings.getWorldPosition(new THREE.Vector3())));
-   hand.position.addScaledVector(sw.offset,1-ease(clamp(phase/.17,0,1)));
-   sw.t+=dt;
-  }
-  // Preserve the in-place hop, then plant each step against actual court travel.
-  if(m.serveLegs&&gait.weight>.015){
-   const walking=regularPrep?ease(clamp((groundTime-.15)/.25,0,1)):ease(clamp((phase-.38)/.24,0,1));
-   applyCourtFootwork(p,gait,walking*gait.weight,walking);
-  }
-  // Let the ankle roll independently of hip abduction, especially on landing.
-  if(!m.strokeFeet){
-   const sk=m.model.getObjectByName('Head').skeleton;
-   m.strokeFeet=['R','L'].map(suffix=>{
-    const bone=sk.getBoneByName('shoe'+suffix);
-    const up=new THREE.Vector3(0,1,0).transformDirection(sk.boneInverses[sk.bones.indexOf(bone)]);
-    return {bone,up,before:bone.quaternion.clone()};
-   });
-  }
-  m.strokeFeetActive=true;
-  const ankleWeight=ease(clamp((phase+.35)/.18,0,1))*(1-ease(clamp((phase-.43)/.21,0,1)));
-  for(const [i,foot] of m.strokeFeet.entries()){
-   foot.before.copy(foot.bone.quaternion);
-   foot.bone.updateWorldMatrix(true,false);
-   const normal=foot.up.clone().transformDirection(foot.bone.matrixWorld);
-   const free=(i===0)!==backhand;
-   const angle=Math.atan2(normal.x,normal.y);
-   rotateInWorld(foot.bone,new THREE.Vector3(0,0,1),angle*ankleWeight*(free?.52:.90));
-   if(free)rotateInWorld(foot.bone,new THREE.Vector3(1,0,0),-side(p.team)*roll*(m.approachRoll??1));
-  }
-  if((regularPrep&&phase>-.34)||heightOffset<-.001){
-   const stance=ease(clamp((phase+.34)/.14,0,1))*(1-ease(clamp((phase+.115)/.115,0,1)));
-   for(const [i,foot] of m.strokeFeet.entries()){
-    const shoe=foot.bone,free=(i===0)!==backhand;
-    const height=lowestSole(m,shoe);
-    const rise=regularPrep?(free?Math.max(0,.008-height):-height*stance)
-     :(free?Math.max(.008-height,heightOffset):0);
-    if(Math.abs(rise)<.001)continue;
-    const thigh=m.serveLegs[i*2].bone,shin=m.serveLegs[i*2+1].bone;
-    const ankle=shoe.getWorldPosition(new THREE.Vector3()),shoeWorld=shoe.matrixWorld.clone();
-    const pole=shin.getWorldPosition(new THREE.Vector3()).sub(thigh.getWorldPosition(new THREE.Vector3()));
-    ankle.y+=rise;
-    placeCourtAnkle(thigh,shin,shoe,ankle,pole,1);
-    // Keep the authored heel roll as the knee accommodates the turf.
-    const local=shoe.parent.matrixWorld.clone().invert().multiply(shoeWorld);
-    local.decompose(new THREE.Vector3(),shoe.quaternion,new THREE.Vector3());
-   }
-  }
-  if(!regularPrep&&phase>.08&&phase<.48){
-   // Bring the support shoe down from the hop before the other leg gathers.
-   const plant=ease(clamp((phase-.08)/.12,0,1))*(1-ease(clamp((phase-.36)/.12,0,1)));
-   m.g.position.y-=Math.max(0,lowestSole(m))*plant;
-  }
-  if(settings.theme==='mii'&&m.serveLegs){
-   m.g.updateMatrixWorld(true);
-   const shoes=[m.model.getObjectByName('shoeR'),m.model.getObjectByName('shoeL')];
-   const moveAnkle=(i,dst,weight)=>{
-    const thigh=m.serveLegs[2*i].bone,shin=m.serveLegs[2*i+1].bone;
-    const hip=thigh.getWorldPosition(new THREE.Vector3());
-    // Keep the knee in the plane it already bends in.
-    const pole=shin.getWorldPosition(new THREE.Vector3()).sub(hip),axis=dst.clone().sub(hip).normalize();
-    if(pole.clone().addScaledVector(axis,-pole.dot(axis)).lengthSq()<1e-6)pole.set(0,0,-side(p.team));
-    placeCourtAnkle(thigh,shin,shoes[i],dst,pole,weight);
-   };
-   // The shoe that lands the hop stays where it touched down while the body
-   // settles over it, then releases into the first recovery step.
-   if(sw&&phase>.15&&phase<.45&&!sw.plant){
-    const i=shoes.findIndex(shoe=>lowestSole(m,shoe)<.004);
-    if(i>=0)sw.plant={i,anchor:shoes[i].getWorldPosition(new THREE.Vector3())};
-   }
-   const at=i=>shoes[i].getWorldPosition(new THREE.Vector3());
-   const seat=i=>moveAnkle(i,at(i).add(new THREE.Vector3(0,-lowestSole(m,shoes[i]),0)),1);
-   if(sw?.plant){
-    const {i,anchor}=sw.plant;
-    // Hold through frame 19, then lift into an eight-frame recovery step.
-    const hold=1-ease(clamp((phase-.33)/.14,0,1));
-    if(hold>.001)moveAnkle(i,new THREE.Vector3(anchor.x,at(i).y+(phase>.33?.08*Math.sin(Math.PI*hold):0),anchor.z),hold);
-    // Roll from the toe onto a flat sole over the six frames after touchdown.
-    const level=ease(clamp((phase-.20)/.10,0,1))*(1-ease(clamp((phase-.47)/.08,0,1)));
-    if(level>.001){
-     const sk=m.model.getObjectByName('Head').skeleton;
-     const sole=new THREE.Vector3(0,1,0).transformDirection(sk.boneInverses[sk.bones.indexOf(shoes[i])]).transformDirection(shoes[i].matrixWorld);
-     const axis=sole.clone().cross(new THREE.Vector3(0,1,0));
-     if(axis.lengthSq()>1e-8)rotateInWorld(shoes[i],axis.normalize(),level*Math.acos(clamp(sole.y,-1,1)));
-    }
-    if(phase<=.33){seat(i);seat(i)}
-   }
-   // Lift an ankle whose rolled sole would dip below the court.
-   for(let pass=0;pass<3;pass++)for(let i=0;i<2;i++)if(lowestSole(m,shoes[i])<-.0005)seat(i);
-  }
-  keepGripInReach(m);
-  clearMonkeyGrip(m,sw,dt);
-  if(!regularPrep){
-   if(contactFrameTime+phase>=duration){
-    m.g.updateMatrixWorld(true);
-    const trunk=m.model.getObjectByName('torso');
-    m.racketCarry=trunk.matrixWorld.clone().invert().multiply(hand.matrixWorld);
-    m.gaitResume=0;
-    gait.feet.forEach(foot=>foot.planted=false);
-    p.swing=null;
-   }
-  }
-  m.visibleGrip=torsoGrip(m);
-  return;
  }
- if(p.swing){
-  const name=p.swing.type==='serve'?'Serve':p.swing.type==='backhand'?'Backhand':'Forehand';
-  const time=(p.swing.impact?tennisContact[name]:0)+p.swing.t;
-  playTennis(m,p.swing,name,{time,rate:0,fade:p.swing.impact?0:.06});
-  m.action.time=Math.min(time,m.action.getClip().duration);
-  p.swing.t+=dt;
-  if(time>=m.actions[name].getClip().duration && (!p.swing.serviceMotion || p.swing.t>=1.07) && (!p.swing.volley || p.swing.t>=.88) && (!p.swing.wide || p.swing.t>=1.12))p.swing=null;
- }else if(p.human&&S.state==='toss'){
-  playTennis(m,'toss','Serve',{rate:0});
-  m.action.time=Math.min(tennisContact.Serve-1/30,phase*tennisContact.Serve);
-  p.tossT=Math.max(0,p.tossT-dt);
- }else if(netPrep){
-  const name=(plan.pt.x-p.target.x)*rside(p)>=0?'Forehand':'Backhand';
-  playTennis(m,'volleyReady'+name,name,{rate:0,fade:.055});
-  m.action.time=clamp(tennisContact[name]-netTime,0,tennisContact[name]);
- }else if(untilContact>=0&&untilContact<tennisContact.Forehand){
-  // Wind up as the ball approaches the planned intercept. The hit event takes over at contact.
-  const name=plan.stroke==='backhand'?'Backhand':'Forehand';
-  playTennis(m,'windup'+name,name,{rate:0,fade:.055});
-  m.action.time=Math.min(tennisContact[name]-1/30,tennisContact[name]-untilContact);
- }else if(p.speed){
-  const dx=p.moveX,dz=p.moveZ;
-  const lateral=Math.abs(dx)>Math.abs(dz);
-  const name=lateral?'LateralRecovery':'RunForward';
-  const direction=lateral?Math.sign(dx)*-side(p.team)*p.hand:-Math.sign(dz)*side(p.team);
-  playTennis(m,name+direction,name,{time:direction<0?m.actions[name].getClip().duration:0,
-   rate:direction*1.6,loop:true,fade:.1});
- }else{
-  const ready=p===(S.state==='rally'?rallyPlayer():you)&&settings.mode==='cam'&&p.ready;
-  if(ready==='forehand'||ready==='backhand'){
-   const name=ready==='forehand'?'Forehand':'Backhand';
-   playTennis(m,'ready'+name,name,{time:4/30,rate:0,fade:.08});
-  }else playTennis(m,'idle','Idle',{loop:true,fade:.1});
+ else if(incoming&&plan.mode!=='leave'&&untilContact<swingStartsIn(nextSwing)&&swingInto(nextSwing,untilContact)<swingEnd(m,nextSwing)){
+  // Blend from the turned-ready pose onto the clip's first frame, then let it run at its own speed into contact.
+  holdClip(m,'into'+nextSwing,nextSwing,swingInto(nextSwing,untilContact),swingBlendIn);
+  m.lastInto={name:nextSwing,at:S.time};
+  if(untilContact>=0)assist=[plan.pt,-untilContact]; // a missed ball is never drawn onto the strings
  }
- const motionClip=m.action.getClip().name;
- if(motionClip==='RunForward'||motionClip==='LateralRecovery'){
-  m.action.timeScale=0;
-  const reverse=motionClip==='LateralRecovery'?(p.moveX*side(p.team)*p.hand>0):(p.moveZ*side(p.team)>0);
-  m.action.time=(reverse?1-gait.phase:gait.phase)*m.action.getClip().duration;
+ else if(celebrating&&pointAge<celebrateJump)holdClip(m,'jump','celebrate_jump',pointAge,.15);
+ else if(celebrating)holdClip(m,'clap','celebrate_clap',pointAge-celebrateJump,.12);
+ else if(p.speed){
+  // In-place side steps. There is no forward-run clip, so the side step covers every direction.
+  const left=(Math.abs(p.moveX)>1e-3?Math.sign(p.moveX):1)*-side(p.team)*p.hand>0;
+  const name='shuffle_'+(left?'left':'right')+(incoming&&untilContact<1.2?'_side_on':'_facing_front')+(p.role==='front'?'_low':'');
+  playBase(m,name,name,{loop:true,fade:.15});
+  // One 0.625 s cycle is two steps of about a metre each. The steps keep pace with the ground covered,
+  // up to the clip's own speed from Blender (3.2 m/s); never faster, so the feet never look busy.
+  if(m.animationKey===name)m.action.timeScale=clamp(p.travelSpeed/3.2,.2,1);
  }
- const swingBlend=sw?ease(clamp((sw.t-(sw.serviceMotion?.48:sw.volley?.36:sw.wide?.42:.32))/.17,0,1)):1;
- const incomingBlend=sw?1:ease(clamp(Math.min(untilContact,netTime)/.12,0,1));
- m.gaitResume=Math.min(.18,(m.gaitResume??.18)+dt);
- const gaitWeight=S.state==='serveReady'?gait.weight*.78:tossing||landing||launch?0:gait.weight*swingBlend*incomingBlend*ease(m.gaitResume/.18);
- // Lower the moving hips enough for the planted leg to reach across the step.
- m.g.position.y+=gaitWeight*(-.095+.028*Math.cos(4*Math.PI*gait.phase));
+ else if(incoming&&untilContact<prepWindow)playBase(m,'prep'+strokeSide,'ready_turned_'+strokeSide,{loop:true,fade:.1});
+ else if(camReady==='forehand'||camReady==='backhand')playTennis(m,'cam'+camReady,'ready_turned_'+camReady,{loop:true,fade:.08});
+ else if(camReady)playTennis(m,'camReady','ready_stance',{loop:true,fade:.1});
+ else if(S.state==='rally'){
+  // Knees bent and racket in front, with the rock slowed to a gentle weight shift.
+  playBase(m,'rallyReady','ready_stance_low',{loop:true,fade:.2,rate:.4});
+ }
+ // The unknown opponents stand upright with the knees bent wide, like the original's silhouettes.
+ else if((S.state==='lineup'||S.state==='menu')&&p.team===1&&(S.state==='menu'||S.time<1.73))playBase(m,'mystery','ready_stance',{loop:true,fade:.2,rate:.4});
+ else if(S.state==='lineup'||S.state==='menu')playBase(m,'idle','idle_calm',{loop:true,fade:.2});
+ else if(S.state==='serveReady')playBase(m,'wait',p.role==='front'?'ready_stance_low':'ready_stance',{loop:true,fade:.2,rate:.6});
+ else playBase(m,'between','idle_stand',{loop:true,fade:.25});
  m.mixer.update(dt);
- // The mirrored model uses the same racket-side bones for either hand setting.
- if(!m.trailLeg)m.trailLeg=m.handBone.parent.parent.getObjectByName('thighR') || m.model.getObjectByName('thighR');
- if(m.trailLeg){
-  m.trailRest=m.trailLeg.position.clone();
-  if(stance){
-   m.g.updateMatrixWorld(true);
-   const parent=m.trailLeg.parent,here=m.trailLeg.getWorldPosition(new THREE.Vector3());
-   const square=tossing?lift:landing?1-recovery:0;
-   const delta=m.model.getObjectByName('shoeL').getWorldPosition(new THREE.Vector3()).z-m.model.getObjectByName('shoeR').getWorldPosition(new THREE.Vector3()).z;
-   const back=here.clone().add(new THREE.Vector3(0,.045*Math.sin(Math.PI*stance),lerp(.105*stance,delta,square)));
-   m.trailLeg.position.add(parent.worldToLocal(back).sub(parent.worldToLocal(here)));
-  }
- }
- // Flex the rear knee during loading, then keep the rear foot tucked through lead-foot touchdown.
- if(!m.serveLegs)m.serveLegs=['thighR','shinR','thighL','shinL'].map(name=>({bone:m.model.getObjectByName(name),base:new THREE.Quaternion()}));
- const load=tossing?stance*(1-lift):0;
- const age=sw?.serviceMotion?Math.max(0,sw.t-dt):0;
- const tuck=sw?.serviceMotion?ease(clamp(age/.19,0,1))*(1-ease(clamp((age-.51)/.18,0,1))):0;
- const rearTuck=settings.theme==='mii'?tuck*(1-ease(clamp((age-.24)/.20,0,1))):tuck;
- const absorb=sw?.serviceMotion?Math.sin(Math.PI*clamp((age-.50)/.19,0,1)):0;
- const serviceKneeFlex=settings.theme==='mii'&&(tossing||sw?.serviceMotion)
-  ?(tossing?.32*lift:lerp(.32,1,ease(clamp(age/.12,0,1)))*(1-ease(clamp((age-.43)/.17,0,1)))):0;
- const onCourt=S.state!=='lineup'||S.time>=3.72;
- const waiting=onCourt&&settings.theme==='mii'&&!sw&&p!==you&&
-  (S.state==='lineup'||S.state==='serveReady'||S.state==='toss')?1:0;
- m.readySplit=lerp(m.readySplit||0,waiting,1-Math.exp(-13*dt));
- const split=m.readySplit*(1-gait.weight);
- const reacting=S.state==='rally'&&!sw&&ball.live;
- const [reactYaw,reactBend,reactLift]=reacting?rallyPose(rallyMotion.receive,
-  (S.time-S.lastHitAt-(p.role==='front'?.025:.075))*60):[0,0,0];
- const reaction=(ball.lastTeam===p.team?.55:1)*(1-.65*gait.weight);
- const track=clamp((S.lastShotX-p.pos.x)/2,-1,1)||0;
- m.g.position.y+=reaction*reactLift;
- const netPlant=reaction*reactBend+.13*watching*(1-gait.weight)+(p.team===you.team?.22:.65)*split;
- const angles=[-.72*load-.36*rearTuck-netPlant,1.32*load+1.09*rearTuck+2*netPlant,-.24*load-.38*absorb-.70*serviceKneeFlex-.77*netPlant,.45*load+.70*absorb+1.40*serviceKneeFlex+1.54*netPlant];
- m.g.position.y-=.026*load+.16*serviceKneeFlex;
- if(settings.theme==='mii'&&landing){
-  // The torso continues up after the strings meet the ball. At the apex
-  // both soles clear the baseline before the lead shoe returns to its shadow.
-  const flight=clamp(landing.t/.48,0,1);
-  m.g.position.y+=.65*Math.sin(Math.PI*flight);
- }
- if(settings.theme==='mii'&&landing&&landing.t+serveLead>servePeak){
-  // The lead sole settles first while the free shoe continues its rearward arc.
-  const airborne=serveLead+landing.t;
-  m.g.position.y+=serveHeight(servePeak+(airborne-servePeak)*1.28)-serveHeight(airborne);
- }
- m.g.updateMatrixWorld(true);
- // A rotation axis is an axial vector: a reflected parent reverses its
- // orientation. The left-handed rig has a negative world determinant.
- function localRotationAxis(bone,axis){
-  if(p.hand<0){
-   bone.parent.updateWorldMatrix(true,false);
-   if(bone.parent.matrixWorld.determinant()<0)
-    return axis.transformDirection(bone.parent.matrixWorld.clone().invert()).negate();
-  }
-  return axis.applyQuaternion(bone.parent.getWorldQuaternion(new THREE.Quaternion()).invert());
- }
- const axis=new THREE.Vector3(1,0,0).applyQuaternion(m.g.quaternion);
- for(let i=0;i<m.serveLegs.length;i++){
-  const {bone,base}=m.serveLegs[i];base.copy(bone.quaternion);
-  if(!angles[i])continue;
-  const localAxis=localRotationAxis(bone,axis.clone());
-  bone.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(localAxis,angles[i]));
-  bone.updateMatrixWorld(true);
- }
- if(rearTuck&&settings.theme!=='mii'){
-  const thigh=m.trailLeg,parent=thigh.parent,at=thigh.getWorldPosition(new THREE.Vector3());
-  const raised=at.clone().add(new THREE.Vector3(0,.12*rearTuck,.29*rearTuck));
-  thigh.position.add(parent.worldToLocal(raised).sub(parent.worldToLocal(at)));
- }
- const frontShoe=m.model.getObjectByName('shoeL');
- if(split>.001){
-  // Lower the hips with the knee bend and keep the soles planted.
-  m.g.updateMatrixWorld(true);
-  const left=frontShoe.getWorldPosition(new THREE.Vector3());
-  const right=m.model.getObjectByName('shoeR').getWorldPosition(new THREE.Vector3());
-  m.g.position.y-=Math.max(0,Math.min(left.y,right.y)-.065)*split;
- }
- if(readyServe)m.leadPlant=frontShoe.getWorldPosition(new THREE.Vector3());
- if(tossing && m.leadPlant){
-  const foot=frontShoe.getWorldPosition(new THREE.Vector3());
-  m.g.position.x+=(m.leadPlant.x-foot.x)*(1-lift);
-  m.g.position.z+=(m.leadPlant.z-foot.z)*(1-lift);
- }
- // Turn the shoulders over the hips. After impact the chest follows the racket
- // across the body while the head recovers towards the outgoing ball.
- function rotateInWorld(bone,axis,radians){
-  if(!radians)return;
-  localRotationAxis(bone,axis);
-  bone.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(axis,radians));
- }
- const follow=sw?.serviceMotion?(1-Math.pow(1-clamp(age/.19,0,1),2))*(1-ease(clamp((age-.29)/.43,0,1))):0;
- const trunk=m.trunk ||= m.model.getObjectByName('torso');
- m.trunkRest=trunk.quaternion.clone();
- const travelLean=.24*gaitWeight*clamp(gait.speed/3.4,0,1);
- const travelAxis=new THREE.Vector3(gait.direction.z,0,-gait.direction.x);
- rotateInWorld(trunk,travelAxis.clone(),travelLean);
- rotateInWorld(trunk,new THREE.Vector3(0,1,0),-side(p.team)*track*reactYaw*reaction);
- if(split>.001){
-  const across=new THREE.Vector3(1,0,0).applyQuaternion(m.g.quaternion);
-  rotateInWorld(trunk,across,(p.team===you.team?.035:.26)*split);
- }
- rotateInWorld(trunk,new THREE.Vector3(0,1,0),p.hand*(-.44*load+.62*follow));
- rotateInWorld(trunk,new THREE.Vector3(0,0,1),p.hand*(.29*load-.13*follow));
- rotateInWorld(trunk,new THREE.Vector3(1,0,0),-.42*follow-.38*tuck);
- // Tilt across the shoulder line even when the player is standing side-on.
- const chestForward=new THREE.Vector3(0,0,-1).applyAxisAngle(new THREE.Vector3(0,1,0),p.hand*(turn-.44*load+.62*follow));
- rotateInWorld(trunk,chestForward.negate(),p.hand*(.36*load+.25*lift+.19*follow));
- // Carry the chest over the lead hip through the landing.
- rotateInWorld(trunk,new THREE.Vector3(0,0,1),p.hand*.49*tuck);
- if(settings.theme==='mii'&&(tossing||sw?.serviceMotion)){
-  const sample=clamp((tossing?phase*24:24+age*60)/3,0,serveShoulderDrop.length-1);
-  const i=Math.floor(sample);
-  const drop=lerp(serveShoulderDrop[i],serveShoulderDrop[Math.min(i+1,serveShoulderDrop.length-1)],sample-i);
-  rotateInWorld(trunk,new THREE.Vector3(0,0,1),p.hand*drop);
- }
- const head=m.serveHead ||= m.model.getObjectByName('head');
- m.headRest=head.quaternion.clone();m.neckRest=head.position.clone();
- rotateInWorld(head,travelAxis,-.42*travelLean);
- // The head is a direct child of the torso. Keep the neck in its rigged
- // local pose so the skull follows the same turn and lean as the shirt.
- if(tossing||sw?.serviceMotion){
-  if(!m.neckBind){
-   const sk=m.model.getObjectByName('Head').skeleton;
-   const local=sk.boneInverses[sk.bones.indexOf(trunk)].clone()
-    .multiply(sk.boneInverses[sk.bones.indexOf(head)].clone().invert());
-   m.neckBind={position:new THREE.Vector3(),rotation:new THREE.Quaternion()};
-   local.decompose(m.neckBind.position,m.neckBind.rotation,new THREE.Vector3());
-  }
-  const weight=tossing?ease(clamp(phase/.14,0,1)):1-ease(clamp((age-.74)/.25,0,1));
-  head.position.lerp(m.neckBind.position,weight);
-  head.quaternion.slerp(m.neckBind.rotation,weight);
- }
- m.handRest=m.handBone.position.clone();
- m.wristRest=m.handBone.quaternion.clone();
- const receiver=p.role==='back'&&p!==you?split:0;
- const lowRacket=Math.max(watching,receiver);
- if(lowRacket){
-  rotateInWorld(trunk,new THREE.Vector3(1,0,0).applyQuaternion(m.g.quaternion),.12*lowRacket);
-  m.g.updateMatrixWorld(true);
-  const grip=m.handBone,parent=grip.parent;
-  const pivot=new THREE.Vector3(-.22*p.hand,.72,.17).applyQuaternion(m.g.quaternion).add(m.g.position);
-  grip.position.lerp(parent.worldToLocal(pivot),lowRacket);
-  m.g.updateMatrixWorld(true);
-  const wrist=grip.getWorldPosition(new THREE.Vector3());
-  const strings=m.model.userData.strings.getWorldPosition(new THREE.Vector3());
-  const from=parent.worldToLocal(strings).sub(parent.worldToLocal(wrist.clone())).normalize();
-  const sideDepth=side(p.team)*(ball.pos.z-p.pos.z);
-  const leaving=ease(clamp((3.5-sideDepth)/7,0,1));
-  const shaft=new THREE.Vector3(lerp(-.18*rside(p),Math.sign(p.pos.x||rside(p))*.92,leaving),
-   lerp(.63,.16,leaving),-side(p.team)*lerp(.75,.36,leaving));
-  if(p.team!==you.team&&split>.001){
-   const receiveAim=new THREE.Vector3(.46*rside(p),.54,.68*side(you.team));
-   shaft.lerp(receiveAim,split);
-  }
-  const to=parent.worldToLocal(wrist.clone().add(shaft)).sub(parent.worldToLocal(wrist.clone())).normalize();
-  grip.quaternion.slerp(new THREE.Quaternion().setFromUnitVectors(from,to).multiply(grip.quaternion),lowRacket);
- }
- if(netPrep||sw?.volley){
-  const t=netPrep?-netTime:Math.max(0,sw.t-dt);
-  const w=repeatVolley?1:netPrep?ease(clamp((t+.32)/.13,0,1)):1-ease(clamp((t-.67)/.21,0,1));
-  const impact=netPrep?new THREE.Vector3(plan.pt.x,plan.pt.y,plan.pt.z):sw.impact;
-  const backhand=netPrep?(impact.x-p.target.x)*rside(p)<0:sw.type==='backhand';
-  const s=side(p.team),r=rside(p)*(backhand?-1:1);
-  const high=clamp((impact.y-.77)/.91,0,1);
-  const takeoff=clamp((t+.04)/.235,0,1);
-  const hop=.25*4*takeoff*(1-takeoff)*high;
-  const volleyFeet=rallyPose(rallyMotion.volley,18+t*60);
-  const rise=ease(clamp((t+.087)/.087,0,1)),cross=ease(clamp((t-.018)/.151,0,1));
-  const gaze=rise*(1-ease(clamp(t/.11,0,1)));
-  // A compact forward punch with a hop for the high intercept.
-  rotateInWorld(trunk,new THREE.Vector3(0,1,0),r*s*w*lerp(-.20,.36,cross));
-  rotateInWorld(trunk,new THREE.Vector3(0,0,1),r*w*(-.18*gaze+.15*cross));
-  rotateInWorld(head,new THREE.Vector3(1,0,0),s*.22*gaze*high*w);
-  rotateInWorld(head,new THREE.Vector3(0,1,0),r*s*.16*gaze*w);
-  // Gather for takeoff and open the feet in the air. The lead shoe settles first.
-  const sk=m.model.getObjectByName('Head').skeleton;
-  for(const joint of m.serveLegs){
-   const bone=joint.bone;
-   if(!joint.restRotation){
-    const bind=sk.boneInverses[sk.bones.indexOf(bone.parent)].clone()
-     .multiply(sk.boneInverses[sk.bones.indexOf(bone)].clone().invert());
-    joint.restRotation=new THREE.Quaternion();
-    bind.decompose(new THREE.Vector3(),joint.restRotation,new THREE.Vector3());
-   }
-   bone.quaternion.slerp(joint.restRotation,.87*w);
-  }
-  const trail=backhand?2:0,lead=2-trail;
-  const legScale=w*lerp(.72,1,high);
-  const sideAxis=new THREE.Vector3(0,0,r),bendAxis=new THREE.Vector3(s,0,0);
-  rotateInWorld(m.serveLegs[trail].bone,sideAxis.clone(),legScale*volleyFeet[0]);
-  rotateInWorld(m.serveLegs[lead].bone,sideAxis,legScale*volleyFeet[1]);
-  rotateInWorld(m.serveLegs[trail+1].bone,bendAxis.clone(),legScale*volleyFeet[2]);
-  rotateInWorld(m.serveLegs[lead+1].bone,bendAxis,legScale*volleyFeet[3]);
-  m.g.position.y+=(hop-lowestSole(m))*w;
-  m.g.updateMatrixWorld(true);
-  const hand=m.handBone,parent=hand.parent,strings=m.model.userData.strings;
-  const wrist=hand.getWorldPosition(new THREE.Vector3()),bed=strings.getWorldPosition(new THREE.Vector3());
-  const v=(x,y,z)=>new THREE.Vector3(r*x,y,s*z);
-  const at=(x,y,z)=>m.g.position.clone().add(v(x,y,z));
-  const reach=v(lerp(.91,.27,high),lerp(.12,.53,high),lerp(-.21,.15,high)).normalize();
-  const impactGrip=impact.clone().addScaledVector(reach,-bed.distanceTo(wrist));
-  const drop=ease(clamp((t-.27)/.29,0,1)),reset=ease(clamp((t-.63)/.20,0,1));
-  const ready=v(.84,.20,-.34);
-  const fold=ease(clamp((t-.148)/.088,0,1));
-  const aim=ready.clone().lerp(reach,rise).lerp(v(-.49,.85,-.18),cross).lerp(v(-.21,.88,-.32),fold)
-   .lerp(v(-.71,.38,-.45),drop).lerp(ready,reset);
-  const target=at(.30,.75,-.42).lerp(impactGrip,rise).lerp(at(-.24,.77,-.59),cross).lerp(at(-.12,.75,-.57),fold)
-   .lerp(at(-.13,.70,-.52),drop).lerp(at(.30,.75,-.42),reset);
-  // Lead the grip toward the net while the hoop crosses in front of the face.
-  target.z-=s*.24*Math.sin(Math.PI*clamp(t/.17,0,1));
-  if(repeatVolley){
-   if(!sw.recoveryGrip){
-    sw.recoveryGrip=(m.lastVolleyGrip||wrist).clone().sub(m.g.position);
-    sw.recoveryAim=(m.lastVolleyAim||reach).clone();
-    sw.recoveryBed=m.lastVolleyBed.clone().sub(m.g.position);
-    sw.recoveryTime=Math.max(dt,netTime);
-   }
-   const frame=clamp(1-netTime/sw.recoveryTime,0,1)*15,i=Math.floor(frame);
-   const blend=lerp(volleyTransition[i],volleyTransition[Math.min(i+1,15)],frame-i);
-   target.copy(m.g.position).add(sw.recoveryGrip).lerp(impactGrip,blend);
-   aim.copy(sw.recoveryAim).lerp(reach,blend).normalize();
-  }
-  hand.position.lerp(parent.worldToLocal(target),w);
-  m.g.updateMatrixWorld(true);
-  const origin=hand.getWorldPosition(new THREE.Vector3());
-  const from=parent.worldToLocal(strings.getWorldPosition(new THREE.Vector3())).sub(parent.worldToLocal(origin.clone())).normalize();
-  const to=parent.worldToLocal(origin.clone().add(aim)).sub(parent.worldToLocal(origin)).normalize();
-  hand.quaternion.slerp(new THREE.Quaternion().setFromUnitVectors(from,to).multiply(hand.quaternion),w);
-  if(repeatVolley){
-   const u=ease(clamp(1-netTime/sw.recoveryTime,0,1));
-   const goal=m.g.position.clone().add(sw.recoveryBed).lerp(impact,u);
-   hand.position.add(parent.worldToLocal(goal).sub(parent.worldToLocal(strings.getWorldPosition(new THREE.Vector3()))));
-  }
- }
- const widePrep=!sw&&approaching&&plan.wide&&untilContact>=0&&untilContact<.46&&
-  (plan.pt.x-p.pos.x)*rside(p)*(plan.stroke==='backhand'?-1:1)>regularGroundstrokeReach;
- if(widePrep||sw?.wide){
-  const t=widePrep?-untilContact:Math.max(0,sw.t-dt);
-  const weight=widePrep?ease(1-untilContact/.46):1-ease(clamp((t-.91)/.21,0,1));
-  const backhand=(widePrep?plan.stroke:sw.type)==='backhand';
-  const r=rside(p)*(backhand?-1:1),s=side(p.team);
-  const lunge=ease(clamp((t+.16)/.16,0,1))*(1-ease(clamp((t-.29)/.20,0,1)));
-  const sweep=ease(clamp((t+.035)/.12,0,1));
-  const settle=ease(clamp((t-.34)/.22,0,1));
-  const recovery=ease(clamp((t-.88)/.21,0,1));
-  // Direct a segment using its actual endpoints, including mirrored rigs.
-  function pointSegment(bone,end,dir,amount){
-   const parent=bone.parent;
-   const at=bone.getWorldPosition(new THREE.Vector3());
-   const from=parent.worldToLocal(end.getWorldPosition(new THREE.Vector3()))
-    .sub(parent.worldToLocal(at.clone())).normalize();
-   const to=parent.worldToLocal(at.clone().add(dir)).sub(parent.worldToLocal(at)).normalize();
-   bone.quaternion.slerp(new THREE.Quaternion().setFromUnitVectors(from,to).multiply(bone.quaternion),amount);
-  }
-  // The rightward drive peaks on contact and is held through the skid.
-  rotateInWorld(trunk,new THREE.Vector3(0,1,0),p.hand*weight*lerp(-.30,.46,sweep));
-  pointSegment(trunk,head,new THREE.Vector3(.98*r,backhand?.34:.12,backhand?-.17*s:-.48*s),lunge);
-  rotateInWorld(head,new THREE.Vector3(0,0,1),r*.60*lunge);
-  rotateInWorld(head,new THREE.Vector3(0,1,0),-p.hand*.28*sweep*weight);
-  const right=m.serveLegs[0].bone,left=m.serveLegs[2].bone;
-  const shinR=m.serveLegs[1].bone,shinL=m.serveLegs[3].bone;
-  const shoeR=m.model.getObjectByName('shoeR'),shoeL=m.model.getObjectByName('shoeL');
-  pointSegment(backhand?left:right,backhand?shinL:shinR,new THREE.Vector3(.71*r,backhand?-.65:-.16,.22*s),lunge);
-  pointSegment(backhand?shinL:shinR,backhand?shoeL:shoeR,new THREE.Vector3(.67*r,backhand?-.69:-.20,.26*s),lunge);
-  const trail=lunge*ease(clamp((t+.105)/.14,0,1));
-  pointSegment(backhand?right:left,backhand?shinR:shinL,new THREE.Vector3(-.93*r,-.26,-.30*s),trail);
-  pointSegment(backhand?shinR:shinL,backhand?shoeR:shoeL,new THREE.Vector3(-.89*r,-.30,-.24*s),trail);
-  const atSole=Math.min(shoeR.getWorldPosition(new THREE.Vector3()).y,shoeL.getWorldPosition(new THREE.Vector3()).y);
-  const flight=clamp((t+.15)/.34,0,1);
-  m.g.position.y+=(backhand?.28:.12)*4*flight*(1-flight);
-  m.g.position.y+=(.064-atSole)*lunge;
-  m.g.updateMatrixWorld(true);
-  const hand=m.handBone,parent=hand.parent,strings=m.model.userData.strings;
-  const wrist=hand.getWorldPosition(new THREE.Vector3()),tip=strings.getWorldPosition(new THREE.Vector3());
-  const length=tip.distanceTo(wrist);
-  const reach=new THREE.Vector3((backhand?.68:.09)*r,backhand?.91:1,-.31*s).normalize();
-  const impact=widePrep?new THREE.Vector3(plan.pt.x,plan.pt.y,plan.pt.z):sw.impact;
-  // Carry the torso and shoes into the reach before fitting the hand to the ball.
-  const launch=ease(clamp((t+.20)/.18,0,1))*(1-ease(clamp((t-.18)/.38,0,1)));
-  m.g.position.x+=r*Math.max(0,(impact.x-p.pos.x)*r-1.05)*launch;
-  m.g.position.z+=(impact.z+s*(backhand?.64:.85)-p.pos.z)*launch;
-  m.g.updateMatrixWorld(true);
-  const strike=impact.clone().addScaledVector(reach,-length);
-  const upright=new THREE.Vector3(.06*r,.98,.14*s);
-  const lateral=new THREE.Vector3(.98*r,.02,.13*s);
-  const extend=ease(clamp((t+.17)/.09,0,1));
-  const drive=ease(clamp((t+.085)/.085,0,1));
-  const cross=ease(clamp(t/.085,0,1));
-  const aim=upright.clone().lerp(lateral,extend).lerp(reach,drive)
-   .lerp(new THREE.Vector3(-.17*r,.97,-.18*s),cross)
-   .lerp(new THREE.Vector3(-.95*r,-.08,-.24*s),settle)
-   .lerp(upright,recovery);
-  const originAt=(x,y,z)=>m.g.position.clone().add(new THREE.Vector3(x*r,y,z*s));
-  const target=originAt(.29,.69,.15).lerp(originAt(.62,.71,.08),extend)
-   .lerp(strike,drive).lerp(originAt(.21,.84,-.26),cross)
-   .lerp(originAt(-.31,.81,-.18),settle).lerp(originAt(.29,.69,.15),recovery);
-  const frame=clamp(t*60+9,0,wideContactPath.length-1),i=Math.floor(frame);
-  const a=wideContactPath[i],b=wideContactPath[Math.min(i+1,wideContactPath.length-1)];
-  const align=lerp(a[1],b[1],frame-i);
-  const incoming=widePrep?new THREE.Vector3(ball.vel.x,plan.pt.vy??ball.vel.y,ball.vel.z).normalize():sw.incoming;
-  if(align&&incoming){
-   // Put the upper strings behind the incoming ball and square the face to it.
-   const shaft=reach.clone().addScaledVector(incoming,-reach.dot(incoming)).normalize();
-   const spot=impact.clone().addScaledVector(incoming,BR+lerp(a[0],b[0],frame-i)).addScaledVector(shaft,-.085);
-   target.lerp(spot.clone().addScaledVector(shaft,-length),align);
-   aim.lerp(shaft,align).normalize();
-   if(sw&&t===0)sw.stringContact=spot;
-  }
-  hand.position.lerp(parent.worldToLocal(target),weight);
-  m.g.updateMatrixWorld(true);
-  const origin=hand.getWorldPosition(new THREE.Vector3());
-  const end=strings.getWorldPosition(new THREE.Vector3());
-  const from=parent.worldToLocal(end).sub(parent.worldToLocal(origin.clone())).normalize();
-  const to=parent.worldToLocal(origin.clone().add(aim)).sub(parent.worldToLocal(origin)).normalize();
-  hand.quaternion.slerp(new THREE.Quaternion().setFromUnitVectors(from,to).multiply(hand.quaternion),weight);
-  if(align&&incoming&&downloadedRacket){
-   m.g.updateMatrixWorld(true);
-   const localDirection=v=>parent.worldToLocal(origin.clone().add(v)).sub(parent.worldToLocal(origin.clone())).normalize();
-   const axis=localDirection(aim);
-   const normal=localDirection(new THREE.Vector3(1,0,0).transformDirection(strings.matrixWorld));
-   const desired=localDirection(incoming);
-   desired.addScaledVector(axis,-desired.dot(axis)).normalize();
-   normal.addScaledVector(axis,-normal.dot(axis)).normalize();
-   if(normal.dot(desired)<0)desired.negate();
-   const roll=Math.atan2(axis.dot(normal.clone().cross(desired)),normal.dot(desired));
-   hand.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(axis,align*weight*roll));
-  }
- }
-
- if(readyServe||tossing){
-  // Aim the string bed from low on the dominant side to overhead during the toss.
-  const hand=m.handBone,parent=hand.parent;
-  m.g.updateMatrixWorld(true);
-  // Trace the low loop beside the hip before folding behind the shoulder.
-  // Reference poses: carry low, dip beside the thigh, fold behind the hip,
-  // hold the loaded pose, then drive up to contact.
-  const path=serveWindback;
-  let k=1;
-  while(k<path.length-1 && phase>path[k][0])k++;
-  const prev=path[k-1],next=path[k],mix=clamp((phase-prev[0])/(next[0]-prev[0]),0,1);
-  const value=i=>lerp(prev[i],next[i],mix);
-  // At rest the racket crosses in front of the shirt. Turn the rim down
-  // beside the dominant thigh as the ball leaves the free hand.
-  const carry=settings.theme==='mii'?1-ease(clamp(phase/.21,0,1)):0;
-  const aim=new THREE.Vector3(p.hand*lerp(value(4),-.55,carry),
-   lerp(value(5),.34,carry),lerp(value(6),-.79,carry)).normalize();
-  const pivot=hand.getWorldPosition(new THREE.Vector3());
-  const desired=new THREE.Vector3(p.pos.x+p.hand*lerp(value(1),.035,carry),
-   lerp(value(2),.82,carry)+m.g.position.y,m.g.position.z+lerp(value(3),-.29,carry));
-  hand.position.add(parent.worldToLocal(desired.clone()).sub(parent.worldToLocal(pivot.clone())));
-  m.g.updateMatrixWorld(true);
-  hand.getWorldPosition(pivot);
-  const end=m.model.userData.strings.getWorldPosition(new THREE.Vector3());
-  const from=parent.worldToLocal(end).sub(parent.worldToLocal(pivot.clone())).normalize();
-  const to=parent.worldToLocal(pivot.clone().add(aim)).sub(parent.worldToLocal(pivot)).normalize();
-  hand.quaternion.premultiply(new THREE.Quaternion().setFromUnitVectors(from,to));
-  if(carry)hand.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(to,.43*carry*p.hand));
- }
-
- if(sw?.followPath){
-  const t=sw.t-dt,hand=m.handBone,parent=hand.parent;
-  const arc=settings.theme==='mii'&&sw.serviceMotion?clamp(t/.50,0,1):1-Math.pow(1-clamp(t/.38,0,1),1.65);
-  const blend=sw.serviceMotion?1:1-ease(clamp((t-.88)/.18,0,1));
-  m.g.updateMatrixWorld(true);
-  const target=sw.followPath.getPoint(arc).add(m.g.position);
-  hand.position.lerp(parent.worldToLocal(target),blend);
-  m.g.updateMatrixWorld(true);
-  const pivot=hand.getWorldPosition(new THREE.Vector3());
-  const strings=m.model.userData.strings.getWorldPosition(new THREE.Vector3());
-  const from=parent.worldToLocal(strings).sub(parent.worldToLocal(pivot.clone())).normalize();
-  const aim=sw.followAim.getPoint(arc).normalize();
-  const to=parent.worldToLocal(pivot.clone().add(aim)).sub(parent.worldToLocal(pivot)).normalize();
-  hand.quaternion.slerp(new THREE.Quaternion().setFromUnitVectors(from,to).multiply(hand.quaternion),blend);
-  // The strings show briefly beside the raised shoulder before the wrist
-  // turns over and carries the head of the racket down past the other hip.
-  const opening=settings.theme==='mii'&&sw.serviceMotion?
-   ease(clamp(t/.027,0,1))*(1-ease(clamp((t-.062)/.055,0,1))):0;
-  if(opening){
-   m.g.updateMatrixWorld(true);
-   const bed=m.model.userData.strings;
-   const axis=bed.getWorldPosition(new THREE.Vector3()).sub(hand.getWorldPosition(new THREE.Vector3())).normalize();
-   const normal=new THREE.Vector3(1,0,0).transformDirection(bed.matrixWorld);
-   const face=new THREE.Vector3(.30*p.hand,.12,side(p.team));
-   face.addScaledVector(axis,-face.dot(axis)).normalize();normal.addScaledVector(axis,-normal.dot(axis)).normalize();
-   if(face.dot(normal)<0)face.negate();
-   rotateInWorld(hand,axis,Math.atan2(axis.dot(normal.clone().cross(face)),normal.dot(face))*opening);
-  }
-  // Roll the strings flatter as the racket settles across the lead hip.
-  const roll=ease(clamp((t-.30)/.37,0,1))*blend;
-  if(roll && downloadedRacket){
-   m.g.updateMatrixWorld(true);
-   const strings=m.model.userData.strings;
-   const normal=new THREE.Vector3(1,0,0).transformDirection(strings.matrixWorld);
-   const direction=strings.getWorldPosition(new THREE.Vector3()).sub(hand.getWorldPosition(new THREE.Vector3())).normalize();
-   normal.addScaledVector(direction,-normal.dot(direction)).normalize();
-   const up=new THREE.Vector3(0,1,0);up.addScaledVector(direction,-up.dot(direction)).normalize();
-   if(normal.dot(up)<0)up.negate();
-   const angle=Math.atan2(direction.dot(normal.clone().cross(up)),normal.dot(up));
-   rotateInWorld(hand,direction,roll*angle*p.hand);
-  }
- }
- if(settings.theme==='mii'&&(launch||(sw?.serviceMotion&&age<.57))){
-  // Gather through takeoff, then carry the rear shoe outside the lead until touchdown.
-  const time=sw?.serviceMotion?age:launch.age-serveLead;
-  const [width,height,depth]=rallyPose(rallyMotion.serveFeet,4+time*60);
-  const lead=frontShoe.getWorldPosition(new THREE.Vector3());
-  const target=lead.add(new THREE.Vector3(p.hand*width,height,depth));
-  const weight=ease(clamp(1+time/serveLead,0,1))*(1-ease(clamp((time-.41)/.15,0,1)));
-  const shoe=m.model.getObjectByName('shoeR');
-  placeCourtAnkle(m.serveLegs[0].bone,m.serveLegs[1].bone,shoe,target,new THREE.Vector3(.07*p.hand,0,-1),weight);
- }
- if(settings.theme==='mii'&&sw?.serviceMotion){
-  // Level the lead sole on the way down so it meets the court toe first at a
-  // shallow angle and is flat four frames later.
-  const level=ease(clamp((age-.33)/.20,0,1))*(1-ease(clamp((age-.60)/.08,0,1)));
-  if(level>.001){
-   m.g.updateMatrixWorld(true);
-   const sk=m.model.getObjectByName('Head').skeleton;
-   const sole=new THREE.Vector3(0,1,0).transformDirection(sk.boneInverses[sk.bones.indexOf(frontShoe)]).transformDirection(frontShoe.matrixWorld);
-   const axis=sole.clone().cross(new THREE.Vector3(0,1,0));
-   if(axis.lengthSq()>1e-8){
-    m.serveSole={bone:frontShoe,rest:frontShoe.quaternion.clone()};
-    rotateInWorld(frontShoe,axis.normalize(),level*Math.acos(clamp(sole.y,-1,1)));
-   }
-  }
- }
- // Rigid shoes follow their ankle bones. Raise the stance only by the lowest
- // rendered vertex's penetration, before solving racket/ball contact.
- if(tossing||landing||sw?.serviceMotion||sw?.type==='forehand'){
-  const low=Math.min(0,lowestSole(m));
-  m.g.position.y-=low;
- }
- if(sw?.impact && !sw.followPath && !repeatVolley){
-  const parent=m.handBone.parent;
-  m.g.updateMatrixWorld(true);
-  if(!sw.offset){
-   const actual=m.model.userData.strings.getWorldPosition(new THREE.Vector3());
-   sw.offset=parent.worldToLocal((sw.stringContact||sw.impact).clone()).sub(parent.worldToLocal(actual));
-  }
-  m.handBone.position.addScaledVector(sw.offset,Math.max(0,1-(sw.t-dt)/.17));
-  if(sw.serviceMotion){
-   const hand=m.handBone.getWorldPosition(new THREE.Vector3());
-   const v=(x,y,z)=>new THREE.Vector3(x*p.hand,y,z);
-   sw.followAim=new THREE.CatmullRomCurve3([sw.impact.clone().sub(hand).normalize(),v(-.30,.67,-.68),v(-.85,.13,-.45),v(-.86,.25,-.40),v(-.98,.07,-.16)]);
-   const start=hand.clone().sub(m.g.position);
-   if(settings.theme==='mii'){
-    sw.followAim=new THREE.CatmullRomCurve3([sw.impact.clone().sub(hand).normalize(),v(.14,.81,.57),v(-0.269,0.311,0.912),v(-0.655,-0.212,0.725),v(0.03,0.787,0.616),v(0.06,0.768,0.638),v(-0.02,0.792,0.61),v(-0.421,0.721,0.551),v(-0.784,0.352,0.512),v(-0.922,0.14,0.361),v(-0.96,-0.1,-0.26)]);
-    sw.followPath=new THREE.CatmullRomCurve3([start,v(-.05,1.27,-.26),v(-0.14,1.15,-0.26),v(-0.36,0.98,-0.23),v(-0.46,0.78,-0.27),v(-0.48,0.8,-0.24),v(-0.46,0.84,-0.22),v(-0.3,0.97,-0.19),v(-0.24,0.91,-0.19),v(-0.17,0.86,-0.2),v(-0.1,0.83,-0.25)]);
-   }else sw.followPath=new THREE.CatmullRomCurve3([start,v(.12,1.65,-.46),v(-.13,1.18,-.45),v(-.27,.94,-.31),v(-.19,.83,-.21)]);
-  }
- }
- if(sw?.serviceMotion&&!p.swing){
-  m.g.updateMatrixWorld(true);
-  m.racketCarry=trunk.matrixWorld.clone().invert().multiply(m.handBone.matrixWorld);
-  m.serveReturnCarry=m.racketCarry;
- }
- // Carry the completed stroke in chest space as the player turns and runs.
- const carry=m.racketCarry;
- if(carry){
-  const prep=widePrep?.46:netPrep?.32:0;
-  const remaining=netPrep?netTime:untilContact;
-  const weight=prep?ease(clamp((remaining-prep+.16)/.16,0,1)):1;
-  if(weight>0){
-   m.g.updateMatrixWorld(true);
-   const local=m.handBone.parent.matrixWorld.clone().invert().multiply(trunk.matrixWorld).multiply(carry);
-   const pos=new THREE.Vector3(),rotation=new THREE.Quaternion();
-   local.decompose(pos,rotation,new THREE.Vector3());
-   m.handBone.position.lerp(pos,weight);m.handBone.quaternion.slerp(rotation,weight);
-   // Recover the racket as the opponent strikes. Let it travel with the torso
-   // from the serve finish to the incoming shot's side during the split step.
-   if(settings.theme==='mii'&&carry===m.serveReturnCarry&&ball.live&&ball.lastTeam!==p.team){
-    const sinceReturn=S.time-S.lastHitAt;
-    const ready=(1-Math.pow(1-clamp(sinceReturn/.225,0,1),1.55))*weight;
-    if(ready){
-     const hand=m.handBone,parent=hand.parent;
-     const arrivalSide=plan?.hitter===p?plan.pt.x-p.pos.x:ball.pos.x-p.pos.x;
-     const incomingSide=Math.abs(arrivalSide)>.32?Math.sign(arrivalSide):p.hand;
-     const pivot=new THREE.Vector3(p.pos.x+incomingSide*.23,m.g.position.y+.84,m.g.position.z-.20);
-     hand.position.lerp(parent.worldToLocal(pivot),ready);
-     m.g.updateMatrixWorld(true);
-     const grip=hand.getWorldPosition(new THREE.Vector3());
-     const strings=m.model.userData.strings.getWorldPosition(new THREE.Vector3());
-     const from=parent.worldToLocal(strings).sub(parent.worldToLocal(grip.clone())).normalize();
-     // After the split, the moving torso carries the rim beside the head.
-     const running=ease(clamp((sinceReturn-.255)/.195,0,1))*clamp(gait.speed/3,0,1);
-     const aim=new THREE.Vector3(incomingSide*lerp(.30,-.15,running),lerp(.93,.19,running),lerp(-.15,-.97,running));
-     const to=parent.worldToLocal(grip.clone().add(aim)).sub(parent.worldToLocal(grip)).normalize();
-     hand.quaternion.slerp(new THREE.Quaternion().setFromUnitVectors(from,to).multiply(hand.quaternion),ready);
-     // Show the string bed to the incoming ball on the split step.
-     m.g.updateMatrixWorld(true);
-     const bed=m.model.userData.strings;
-     const axis=bed.getWorldPosition(new THREE.Vector3()).sub(hand.getWorldPosition(new THREE.Vector3())).normalize();
-     const normal=new THREE.Vector3(1,0,0).transformDirection(bed.matrixWorld);
-     const face=new THREE.Vector3(lerp(.20,incomingSide*.69,running),.10,side(p.team)*lerp(1,.48,running));face.addScaledVector(axis,-face.dot(axis)).normalize();
-     normal.addScaledVector(axis,-normal.dot(axis)).normalize();
-     if(normal.dot(face)<0)face.negate();
-     rotateInWorld(hand,axis,Math.atan2(axis.dot(normal.clone().cross(face)),normal.dot(face))*.78*ready);
-    }
-   }
-  }else m.racketCarry=null;
- }
- if(widePrep||sw?.wide)keepGripInReach(m);
- // Give both feet to the volley as the player gathers, including mid-turn.
- // A volley from a standstill releases its planted turn over the final 15 frames.
- const pivotBlend=sw?.volley?swingBlend:netPrep?ease(clamp(netClock/.25,0,1)):1;
- applyCourtFootwork(p,gait,gaitWeight,pivotBlend);
- if(netPrep&&!sw&&netTime<.35){
-  const [width,heel,blend]=rallyPose(rallyMotion.volleyStep,21-netClock*60);
-  const weight=blend*ease(clamp((gait.speed-.12)/.95,0,1));
-  if(weight>.001){
-   const shoes=[m.model.getObjectByName('shoeR'),m.model.getObjectByName('shoeL')];
-   const positions=shoes.map(shoe=>shoe.getWorldPosition(new THREE.Vector3()));
-   const center=positions[0].clone().lerp(positions[1],.5);
-   const leadSide=gait.direction.x*rside(p)>=0?0:1;
-   for(let i=0;i<2;i++){
-    const dst=positions[i].clone(),lead=i===leadSide;
-    const along=dst.clone().sub(center).dot(gait.direction);
-    dst.addScaledVector(gait.direction,(lead?.5:-.5)*width-along);
-    dst.y+=clamp((lead?.008:heel)-lowestSole(m,shoes[i]),-.18,.16);
-    const pole=new THREE.Vector3(gait.direction.x*.45,0,-side(p.team));
-    placeCourtAnkle(m.serveLegs[2*i].bone,m.serveLegs[2*i+1].bone,shoes[i],dst,pole,weight);
-   }
-  }
- }
- if(settings.theme==='mii'&&sw?.serviceMotion&&sw.t>.33){
-  // Later footwork can move the shoes after the first ground check, so keep
-  // both rendered soles on or above the court through the serve landing.
-  m.g.position.y-=Math.min(0,lowestSole(m));
-  m.g.updateMatrixWorld(true);
- }
- if(sw?.wide&&!sw.puffed&&sw.t>=.18){
-  const left=m.model.getObjectByName('shoeL').getWorldPosition(new THREE.Vector3());
-  const right=m.model.getObjectByName('shoeR').getWorldPosition(new THREE.Vector3());
-  const foot=left.y<right.y?left:right;
-  if(foot.y<=.21){sw.puffed=true;startDivePuff(foot,rside(p)*(sw.type==='backhand'?-1:1))}
- }
- clearMonkeyGrip(m,sw,dt);
- if(sw?.volley){
-  if(!p.swing)m.volleyRelease={grip:torsoGrip(m),age:0};
-  m.lastVolleyGrip=m.handBone.getWorldPosition(m.lastVolleyGrip||new THREE.Vector3());
-  m.lastVolleyBed=m.model.userData.strings.getWorldPosition(m.lastVolleyBed||new THREE.Vector3());
-  (m.lastVolleyAim ||= new THREE.Vector3()).copy(m.lastVolleyBed).sub(m.lastVolleyGrip).normalize();
- }
- if(!sw&&!netPrep&&m.volleyRelease){
-  const release=m.volleyRelease;
-  release.age+=dt;
-  blendRacketGrip(m,release.grip,1-ease(release.age/.22));
-  if(release.age>=.22)m.volleyRelease=null;
- }else if(sw||netPrep)m.volleyRelease=null;
- m.visibleGrip=torsoGrip(m);
-}
-function torsoGrip(m){
- const hand=m.handBone,trunk=m.model.getObjectByName('torso');
- hand.updateWorldMatrix(true,false);
- return trunk.matrixWorld.clone().invert().multiply(hand.matrixWorld);
-}
-function blendRacketGrip(m,grip,weight,timeToContact=Infinity){
- weight*=ease(clamp(timeToContact/.09,0,1));
- if(weight<=0)return;
- const hand=m.handBone,trunk=m.model.getObjectByName('torso');
- hand.updateWorldMatrix(true,false);
- const local=hand.parent.matrixWorld.clone().invert().multiply(trunk.matrixWorld).multiply(grip);
- const position=new THREE.Vector3(),rotation=new THREE.Quaternion();
- local.decompose(position,rotation,new THREE.Vector3());
- hand.position.lerp(position,weight);
- hand.quaternion.slerp(rotation,weight);
+ if(assist)meetBall(m,...assist);
 }
 const miiTpl={},tennisTpl={}; // loaded GLB scenes, filled in by loadMii()/loadTennis()
 const players=[
@@ -1831,35 +1000,59 @@ function loadMii(){
    if(p.mesh)scene.remove(p.mesh.g);p.mesh=m;scene.add(m.g)});
  }).catch(err=>console.warn('Mii '+body+' model failed to load, keeping procedural players',err))));
 }
+// Player arms that hold the racket in front while the body sways (idle_stand keeps its arms out flat).
+const armBone=/^(clavicle|arm|wrist|finger|thumb)_/;
+// A clip's legs and trunk with the arms held still in another clip's first pose.
+function withArms(clip,armsFrom,name){
+ const tracks=clip.tracks.filter(t=>!armBone.test(t.name));
+ for(const t of armsFrom.tracks)if(armBone.test(t.name)){
+  const size=t.getValueSize();
+  tracks.push(new t.constructor(t.name,[0],Array.from(t.values.slice(0,size))));
+ }
+ return new THREE.AnimationClip(name,clip.duration,tracks);
+}
+function calmIdle(clips){
+ const find=n=>clips.find(c=>c.name===n);
+ // Side steps carry the racket low in front, as in the original, not raised behind the head.
+ for(let i=0;i<clips.length;i++)if(clips[i].name.startsWith('shuffle_'))
+  clips[i]=withArms(clips[i],find(clips[i].name.endsWith('_low')?'ready_stance_low':'ready_stance'),clips[i].name);
+ return withArms(find('idle_stand'),find('ready_stance'),'idle_calm');
+}
+// glTF is Y up; the rebind script stores its racket-hand move in Blender's Z-up world.
+const zUpToYUp=new THREE.Matrix4().set(1,0,0,0, 0,0,1,0, 0,-1,0,0, 0,0,0,1);
 function loadTennis(){
  if(!THREE.GLTFLoader||!THREE.SkeletonUtils)return;
  const loader=new THREE.GLTFLoader();
  return Promise.all([
-  loader.loadAsync('models/mii/Tennis_Animations.glb?v=2811d7c632d5'),
-  loader.loadAsync('models/mii/Hop_Groundstrokes.glb?v=contact-60fps'),
   Promise.all(Object.keys(faceLooks).map(async id=>{
    try{faceMaps[id]=await new THREE.TextureLoader().loadAsync('models/mii/'+id+'-features.png?v=aligned24')}
    catch(error){console.warn('Mii face texture unavailable',id,error)}
   })),
+  // Players rebound onto the tennis skeleton, with its clips (blender/mii/players/rebind_players.py).
   Promise.all(players.map(async player=>{
-   try{
-    const asset=await loader.loadAsync('models/mii/players/'+player.name+'.glb?v=guestHeads29');
-    // The canvas displays linear values directly. Preserve the authored portrait colours.
-    asset.scene.traverse(part=>{if(part.isMesh&&part.material.map){
+   const asset=await loader.loadAsync('models/mii/players-skeleton/'+player.name+'.glb?v=rebind1');
+   // The canvas displays linear values directly. Preserve the authored portrait colours.
+   asset.scene.traverse(part=>{
+    if(part.isMesh&&part.material.map){
      part.material.map.encoding=THREE.LinearEncoding;
      if(part.material.emissiveMap)part.material.emissiveMap.encoding=THREE.LinearEncoding;
-    }});
-    playerModels[player.name]=asset.scene;
-   }catch(error){console.warn('Player model unavailable',player.name,error)}
+    }
+    const move=part.userData.rally_move_handR;
+    if(move)asset.scene.userData.rackMove=zUpToYUp.clone().multiply(new THREE.Matrix4().set(...move))
+     .multiply(zUpToYUp.clone().invert()).toArray();
+   });
+   playerModels[player.name]=asset.scene;
+   return asset;
   }))
- ]).then(([gltf,groundstrokes])=>{
-  gltf.animations.push(...groundstrokes.animations);
-  if(!tennisClips.every(name=>gltf.animations.some(clip=>clip.name===name))){
-   console.warn('Tennis character is missing an animation, keeping fallback players');return;
+ ]).then(([,assets])=>{
+  const clips=assets[0].animations;
+  clips.push(calmIdle(clips));
+  if(!skeletonClips.every(name=>clips.some(clip=>clip.name===name))||!assets.every(a=>a.scene.userData.rackMove)){
+   console.warn('Player skeleton is missing a clip or racket mount, keeping fallback players');return;
   }
-  Object.assign(tennisTpl,gltf);
+  Object.assign(tennisTpl,{scene:assets[0].scene,animations:clips});
   players.forEach(makeMesh);
- }).catch(err=>console.warn('Animated tennis model failed to load, keeping fallback players',err));
+ }).catch(err=>console.warn('Animated tennis players failed to load, keeping fallback players',err));
 }
 const playersReady=Promise.all([loadMii(),loadTennis()]);
 
@@ -2243,7 +1436,19 @@ async function installVenue(){
  // stands have different gaps and small groups in the opening baseline view.
  const leftSeats=[-14.12,-11.85,-4.82,-3.13,-1.94,-.62,.95,2.05,4.8,7.8,10.8,12.5,15.7];
  const rightSeats=[-14.1,-11.4,-8.3,-3.6,.25,2.25,3.12,5.02,6.27,6.94,12.7,15.35];
- for(const [side,row] of [[-1,leftSeats],[1,rightSeats]])
+ // During rallies the reference stands are close to full: about one head a metre, with only the odd gap.
+ // Fill the spaces between the opening-view groups, keeping those groups where they are.
+ // The opening-view guests come first so they keep their faces; the fill goes after them.
+ const fillRow=(row,seed)=>{
+  const out=[];
+  for(let z=-15.6,k=seed;z<=16.2;z+=1.02,k++){
+   if(k%9===4)continue; // the odd empty seat
+   const at=z+((k*37)%7-3)*.04;
+   if([...row,...out].every(o=>Math.abs(o-at)>.78))out.push(at);
+  }
+  return out;
+ };
+ for(const [side,row] of [[-1,leftSeats],[1,rightSeats],[-1,fillRow(leftSeats,0)],[1,fillRow(rightSeats,5)]])
   for(const z of row)seats.push([(side<0?-9.8:9.91),side<0 ? .72 : .91,z+(side<0?.53:0)]);
  let bodyGeometry=new THREE.CylinderGeometry(.14,.205,.51,12),handGeometry;
  try{
@@ -2333,10 +1538,11 @@ async function installVenue(){
   const atlas=await new THREE.TextureLoader().loadAsync('models/mii/gallery-spectators.webp?v=seated35');
   const geo=new THREE.PlaneGeometry(.625,.545);
   // Each front-row guest has eight azimuths with independently shaded hair and skin.
-  const styles=Float32Array.from(seats,(_,i)=>i);
+  // The atlas holds 25 painted guests. Extra seats reuse them, skipping the three head-turning rows.
+  const styles=Float32Array.from(seats,(_,i)=>i<25?i:3+(i*7)%22);
   geo.setAttribute('portraitRow',new THREE.InstancedBufferAttribute(styles,1));
   const trackedSeats=seats.slice(0,3).map(([x,,z],i)=>({
-   x,z,rest:Math.atan2(-x,16.-.47*z+.65*((i%3)-1)),speed:0,rate:11.5+1.8*Math.sin(i*1.37)
+   x,z,rest:Math.atan2(-x,16.-.47*z+.65*((i%3)-1)),speed:0,rate:16+2*Math.sin(i*1.37)
   }));
   const yaw=new THREE.InstancedBufferAttribute(Float32Array.from(seats,(_,i)=>trackedSeats[i]?.rest||0),1);
   yaw.setUsage(THREE.DynamicDrawUsage);geo.setAttribute('gazeYaw',yaw);
@@ -2368,7 +1574,8 @@ async function installVenue(){
     void main(){
      float col=floor(viewIndex);
      vec4 a=sampleView(col),b=sampleView(col+1.);
-     float t=smoothstep(.32,.68,fract(viewIndex));
+     // Blend across the whole gap between the 8 views, so a turning head never holds one picture then jumps.
+     float t=smoothstep(0.,1.,fract(viewIndex));
      float alpha=mix(a.a,b.a,t);
      if(alpha<.40)discard;
      vec3 head=mix(a.rgb*a.a,b.rgb*b.a,t)/alpha;
@@ -2387,23 +1594,38 @@ async function installVenue(){
   }
   miiCrowdHeads.frustumCulled=false;
   let gazeTime=0;
+  const gazeVel=new THREE.Vector3(),gazeLast=new THREE.Vector3(),gazeSpring=new THREE.Vector2(),gazeOmega=14;
   miiCrowdHeads.onBeforeRender=()=>{
-   const now=S.time,dt=Math.min(.1,Math.max(0.,now-gazeTime));gazeTime=now;
+   const now=performance.now()/1000,dt=Math.min(.1,Math.max(0.,now-gazeTime));gazeTime=now;
    if(dt<=0)return;
-   const tracking=S.state==='rally'&&ball.live;
-   const group=material.uniforms.attention.value,follow=1.-Math.exp(-8.*dt);
-   const targetZ=36.*Math.tanh((ball.pos.z+.12*ball.vel.z)/5.);
-   group.x+=(ball.pos.x-group.x)*follow;group.y+=(targetZ-group.y)*follow;
-   group.z+=((tracking?1:0)-group.z)*follow;
+   // Watch the ball as drawn, so replays are followed too.
+   const seen={pos:ballM.position,vel:gazeVel.copy(ballM.position).sub(gazeLast).divideScalar(dt)};
+   gazeLast.copy(ballM.position);
+   if(seen.vel.length()>80)seen.vel.set(0,0,0); // the ball was placed, not flown
+   const tracking=(S.state==='rally'&&ball.live)||Replay.on;
+   const group=material.uniforms.attention.value;
+   const targetZ=36.*Math.tanh((seen.pos.z+.12*seen.vel.z)/5.);
+   // A critically damped spring: the crowd's gaze speeds up and slows down into each turn
+   // (about 0.3 s end to end) instead of whipping across and stopping dead.
+   for(let left=dt;left>1e-6;){
+    const h=Math.min(left,1/120);left-=h;
+    gazeSpring.x+=(gazeOmega*gazeOmega*(seen.pos.x-group.x)-2*gazeOmega*gazeSpring.x)*h;
+    gazeSpring.y+=(gazeOmega*gazeOmega*(targetZ-group.y)-2*gazeOmega*gazeSpring.y)*h;
+    group.x+=gazeSpring.x*h;group.y+=gazeSpring.y*h;
+   }
+   group.z+=((tracking?1:0)-group.z)*(1.-Math.exp(-6.*dt));
    for(let i=0;i<trackedSeats.length;i++){
     const g=trackedSeats[i];
     // Turn from this seat toward the ball. A short lead follows its flight,
     // while angular velocity carries the head through a change of direction.
     let target=g.rest;
     if(tracking){
-     const dx=ball.pos.x+.075*ball.vel.x-g.x;
-     const dz=ball.pos.z+.075*ball.vel.z-g.z;
+     const dx=seen.pos.x+.25*seen.vel.x-g.x;
+     const dz=seen.pos.z+.25*seen.vel.z-g.z;
      target=Math.atan2(dx,dz*(1.+.40*Math.min(1,Math.abs(dz)/10)));
+     // A seated head turns at most about 70 degrees either side of facing the court.
+     const off=Math.atan2(Math.sin(target-g.rest),Math.cos(target-g.rest));
+     target=g.rest+clamp(off,-1.2,1.2);
     }
     const error=Math.atan2(Math.sin(yaw.getX(i)-target),Math.cos(yaw.getX(i)-target));
     const rate=g.rate,decay=Math.exp(-rate*dt),travel=(g.speed+rate*error)*dt;
@@ -2537,17 +1759,21 @@ function setupServe(){
  S.readySince=S.time;S.state='serveReady';S.plan=null;S.side=(S.pts[0]+S.pts[1])%2===0?'deuce':'ad';
  const d=S.side==='deuce'?1:-1;
  // The net partners split the service boxes. The receiver waits just behind the diagonal baseline.
- place(you,d*2.55,12.74);place(players[1],-d*2.33,2.48);
+ // Measured from the original's serve frames: the server about 1.2 m behind the baseline, our partner about 1.4 m off the net.
+ place(you,d*2.55,13.1);place(players[1],-d*2.55,1.4);
  place(players[2],-d*2.34,-12.38);place(players[3],d*2.60,-2.52);
  ball.live=false;historyCount=0;ball.held=true;ball.serve=false;ball.serviceFlight=false;ball.rallyFlight=false;ball.shape='drive';ball.spinning=false;ball.vel.set(0,0,0);
  setHint(S.faults?'Second serve. Raise your racket hand to toss':(settings.mode==='cam'?'Raise your racket hand above your head to toss':'Press Space to toss, Space again to serve'));
 }
 function toss(){if(S.state!=='serveReady'||S.paused)return;S.state='toss';S.tossAt=performance.now();ball.held=false;const r=rside(you);
- ball.pos.set(you.pos.x+r*.22,1.55,you.pos.z-.4);ball.vel.set(0,tossSpeed,0);S.apex=1.55+tossHeight;you.tossT=tossRiseTime;sfx.toss();
+ ball.pos.set(you.pos.x+r*.21,1.12,you.pos.z-.66);ball.vel.set(0,tossSpeed,0);S.apex=1.12+tossHeight; // apex 2.45 m: the overhead clip's strings reach about 2.2 m
+ you.tossT=tossRiseTime;sfx.toss();
  setHint(settings.mode==='cam'?'Swing down as the ball peaks':'')}
 
 // Court-line and shadow measurements from the normal-speed rally at 2:14–2:16.
-const rallyDrag=.033, rallyPace=1.29, rallyGravity=15/rallyPace**2;
+// Real speed: the reference rally goes baseline to baseline in about 0.8-1.1 s hit to hit. A 1.29x
+// slow-down here had stretched that to about 1.4 s with a floaty, low-gravity arc.
+const rallyDrag=.033, rallyPace=1, rallyGravity=15/rallyPace**2;
 function rallyFlightTime(from,target,power=1.4,pace=1){
  const distance=Math.hypot(target.x-from.x,target.z-from.z);
  // The filmed baseline return covers ~20.7 m before bouncing at ~0.73 s.
@@ -2678,24 +1904,38 @@ function planReceive(returningServe){
  const out=!bounce||bounce.z*s<0||(ball.serve?!inBox(bounce,ball.box):!inCourt(bounce));
  if(!ball.serve){const c=sim.find(q=>q.b===0&&q.z*s>=4.3);
   const chance=team===0?.45:lvl(f).volley;
-  if(c&&c.y>.35&&c.y<2.2&&Math.abs(c.x-f.pos.x)<2.8&&Math.random()<chance&&!(out&&Math.random()<.75)){
-   S.plan={hitter:f,mode:'volley',pt:c,arrival:S.time+(sim.indexOf(c)+1)*DT};f.target={x:clamp(c.x-rside(f)*.7,-6,6),z:c.z};return}}
+  // Volley on the side the ball is actually coming to, and only if the net player can get set in time.
+  const vStroke=c&&(c.x-f.pos.x)*rside(f)>=-.2?'forehand':'backhand',vReach=c&&strikeReach(c,vStroke);
+  const vTarget=c&&{x:clamp(c.x-rside(f)*vReach[0],-6,6),z:c.z+side(f.team)*vReach[1]};
+  const vSeconds=c&&(sim.indexOf(c)+1)*DT;
+  const vReady=c&&Math.hypot(vTarget.x-f.pos.x,vTarget.z-f.pos.z)<=Math.max(0,vSeconds-.12)*Math.min(4.8,lvl(f).speed);
+  // The volley clips meet the ball at about 0.9 m; above about 1.2 m the strings pass under it.
+  if(c&&vReady&&c.y>.6&&c.y<1.2&&Math.abs(c.x-f.pos.x)<2.8&&Math.random()<chance&&!(out&&Math.random()<.75)){
+   S.plan={hitter:f,mode:'volley',pt:c,stroke:vStroke,arrival:S.time+vSeconds};f.target=vTarget;return}}
  let pt=null;
  if(bounce&&bounce.z*s>0){const after=sim.slice(bi+1);
   let ai=after.findIndex(q=>q.vy<=0);pt=ai>=0?after[ai]:after[after.length-1];
+  // Let a high bounce drop to where the clip's strings meet it (waist height), for a level groundstroke.
+  const fore=(pt.x-b.pos.x)*rside(b)>-.4,height=fore?strikeHeight.forehand:strikeHeight.backhand;
+  if(ai>=0&&pt.y>height){const k=after.findIndex((q,i)=>i>ai&&q.y<=height);if(k>=0)pt=after[k]}
   const deepMax=Math.min(HL+3.5,Math.max(12.6,bounce.z*s+3)); // deep balls: step back so contact is ~3 m after the bounce (max 3.5 m behind the baseline); medium balls unchanged
-  if(pt&&pt.z*s>deepMax){pt=after.find(q=>q.z*s>=deepMax)||pt}}
+  if(pt&&pt.z*s>deepMax){
+   // Too deep to let it drop: take it nearer the bounce, at the point closest to the strings' height.
+   // Never just at the depth limit: that can be on the low rise, half a metre under the racket.
+   const reachable=after.filter(q=>q.b===1&&q.z*s<=Math.min(deepMax+1.2,HL+4));
+   if(reachable.length)pt=reachable.reduce((a,q)=>Math.abs(q.y-height)<Math.abs(a.y-height)-.02?q:a)}}
  if(!pt)pt=bi>=0?sim[bi]:sim[sim.length-1];
  let mode=out&&b!==rallyPlayer()&&Math.random()<lvl(b).leave?'leave':'ground';
  const r=rside(b),rel=(pt.x-b.pos.x)*r,stroke=rel>-.4?'forehand':'backhand';
  const seconds=(sim.indexOf(pt)+1)*DT;
- const tx=pt.x+r*(stroke==='forehand'?-.75:.90);
+ // Where the strings sit at contact, measured on each clip: [toward the racket side, ahead].
+ const reach=strikeReach(pt,stroke);
+ const tx=pt.x-r*reach[0];
  b.target={x:clamp(tx,-7.5,7.5),z:s*clamp(Math.abs(pt.z),2,HL+4)};
  const reachSide=r*(stroke==='backhand'?-1:1);
  const wide=mode==='ground'&&needsWideStroke(b,pt,b.target,seconds,reachSide);
- if(!wide&&mode==='ground'&&b.mesh.actions?.PlantedForehand){
-  // Frame 46 places the strings 0.87 m in front of the planted player.
-  b.target.z=s*clamp(Math.abs(pt.z)+.87,2,HL+4);
+ if(!wide&&mode==='ground'&&b.mesh.mixer){
+  b.target.z=s*clamp(Math.abs(pt.z)+reach[1],2,HL+4);
  }
  S.plan={hitter:b,mode,pt,stroke,wide,arrival:S.time+seconds};
 }
@@ -2775,7 +2015,15 @@ function humanHit(g){
  if(dz<-2.4)return miss(dz>-8?'Too early':'');
  if(dz>.9)return miss('Too late');
  if(Math.abs(b.x-you.pos.x)>2.1||b.y>2.9)return miss('Missed');
- const e=clamp((dz+.5)/1.2,-1.2,1),p=clamp(g.power,1,2.4);
+ const e=clamp((dz+.5)/1.2,-1.2,1);
+ feedback(Math.abs(e)<.25?'Perfect!':e<-.6?'Early':e>.6?'Late':'');
+ // An early press is a swing already on its way: the aim and timing are set now, but the racket meets
+ // the ball where the clip's strings are, as the CPU players do, so the ball is seen on the strings.
+ if(g.src!=='cam'&&pl.arrival>S.time+.01){S.pendingHit={g,e,need,plan:pl};return}
+ humanStrike(g,e,need,b);
+}
+function humanStrike(g,e,need,b){
+ const you=rallyPlayer(),r=rside(you),p=clamp(g.power,1,2.4);
  const straight=clamp(b.x,-HW+.6,HW-.6);
  const aimX=Number.isFinite(g.aim)
   ?lerp(straight,Math.sign(g.aim)*(HW-.35),Math.abs(g.aim))
@@ -2783,7 +2031,6 @@ function humanHit(g){
  const shape=g.shape||'drive',tx=aimX+gauss()*(Number.isFinite(g.aim)?.16:.4);
  const depth=shape==='slice'?4.4+.9*(p-1):shape==='lob'?9.5+.8*(p-1):8+(p-1)*2.1;
  const target={x:tx,z:-depth+gauss()*.5*(p-.7)},t=returnTime(b,target,p,1,shape);
- feedback(Math.abs(e)<.25?'Perfect!':e<-.6?'Early':e>.6?'Late':'');
  if(g.src==='cam')ball.pos.set(b.x,Math.max(b.y,BR),b.z); // rewind the ball to where it was when you really swung, so it isn't hit from behind you
  shoot(you,target,t,{stroke:g.type==='serve'&&b.y>=1.5?'serve':need,power:p,shape}); // overhead look only when the ball is high
 }
@@ -2873,6 +2120,10 @@ function step(dt){
   }
   if(S.state==='toss'&&ball.pos.y<1.0&&ball.vel.y<0){S.state='between';ball.held=true;feedback('Toss again');later(.5,setupServe)}
   const pl=S.plan;
+  // A human swing pressed early strikes as the ball reaches the planned contact.
+  const held=S.pendingHit;
+  if(held&&(held.plan!==pl||!ball.live||ball.lastTeam===0))S.pendingHit=null;
+  else if(held&&(prevZ-pl.pt.z)*(ball.pos.z-pl.pt.z)<=0){S.pendingHit=null;humanStrike(held.g,held.e,held.need,ball.pos)}
   if(pl&&pl.hitter!==rallyPlayer()&&pl.mode!=='leave'&&ball.live&&ball.lastTeam!==pl.hitter.team){
    const h=pl.hitter,hz=pl.pt.z;
    if((prevZ-hz)*(ball.pos.z-hz)<=0){const okB=pl.mode==='volley'?ball.bounces===0:ball.bounces===1;
@@ -2880,13 +2131,13 @@ function step(dt){
  }
  if(S.state==='rally'||S.state==='between')for(const p of players){
   if(p.serveLanding){
-   const landing=p.serveLanding;landing.t=Math.min(serveAir-serveLead,landing.t+dt);
-   p.pos.z=lerp(landing.z,landing.z-.085,ease(landing.t/(serveAir-serveLead)));p.pos.x=landing.x;p.moveX=p.moveZ=p.travelSpeed=p.speed=0;
-   if(landing.t>=serveAir-serveLead)p.serveLanding=null;
+   const landing=p.serveLanding;landing.t=Math.min(serveLand,landing.t+dt);
+   p.pos.z=lerp(landing.z,landing.z-.085,ease(landing.t/(serveLand)));p.pos.x=landing.x;p.moveX=p.moveZ=p.travelSpeed=p.speed=0;
+   if(landing.t>=serveLand)p.serveLanding=null;
    continue;
   }
   const recovery=p.swing?.recovery;
-  if(recovery&&p.target===recovery.target&&p.swing.t<.38){
+  if(recovery&&p.target===recovery.target&&p.swing.t<plantedAfterContact(p.swing.clip||swingClip(p.swing.type,p.swing.wide))){
    // Hold position through the airborne stroke and lead-foot landing.
    p.speed=p.travelSpeed=p.moveX=p.moveZ=0;continue;
   }
@@ -2911,7 +2162,8 @@ function step(dt){
   const changeX=(d?desired*dx/d:0)-priorX,changeZ=(d?desired*dz/d:0)-priorZ;
   const change=Math.hypot(changeX,changeZ);
   const braking=priorX*changeX+priorZ*changeZ<0;
-  const acceleration=braking?22:receiving?26:14;
+  // Push off quickly after a shot, as a player does recovering to position.
+  const acceleration=braking?22:receiving?26:20;
   const fraction=change?Math.min(1,acceleration*dt/change):0;
   const vx=priorX+changeX*fraction,vz=priorZ+changeZ*fraction;
   p.pos.x+=vx*dt;p.pos.z+=vz*dt;
@@ -2982,8 +2234,9 @@ function drawDivePuff(){
 // Point reactions sit just above the projected crown, at the same apparent
 // size for both doubles partners. Each player has an independent pair of notes.
 const pointReactions=new THREE.Group();scene.add(pointReactions);
-const noteImage=new THREE.TextureLoader().load('models/point-note.png');
-const angerStrip=new THREE.TextureLoader().load('models/point-anger.png');
+// Drawn at 256 px by models/make_point_reactions.py (python3 models/make_point_reactions.py models).
+const noteImage=new THREE.TextureLoader().load('models/point-note-hd.png');
+const angerStrip=new THREE.TextureLoader().load('models/point-anger-hd.png');
 angerStrip.repeat.x=.25;
 function pointSprite(map,size){
  const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map,sizeAttenuation:false,transparent:true,depthTest:false,depthWrite:false}));
@@ -3027,7 +2280,7 @@ function drawPointReactions(){
  });
 }
 // Court-edge proportions measured in the new reference's 0:48 rally frame.
-const liveLens=31.6, livePitch=THREE.MathUtils.degToRad(16.5);
+const liveLens=30.1, livePitch=THREE.MathUtils.degToRad(16.5);
 function setLens(degrees){
  if(camera.fov===degrees)return;
  camera.fov=degrees;camera.updateProjectionMatrix();
@@ -3077,14 +2330,15 @@ function updateMatchCamera(dt){
  const baseZ=lerp(24.94,23.63,travel);
  const cx=lerp(camera.position.x,you.pos.x,1-Math.exp(-8.5*dt));
  const cz=lerp(camera.position.z,baseZ+clamp(you.pos.z-12.74,-2.4,3)*.82,follow);
- const cy=lerp(camera.position.y,lerp(6.53,6.37,travel),follow);
+ const cy=lerp(camera.position.y,lerp(6.53,6.55,travel),follow);
  const lens=lerp(camera.fov,lerp(30.46,liveLens,travel),follow);
  const ballDepth=clamp((you.pos.z-ball.pos.z-4)/15,0,1);
  // Ease back toward the near baseline as the opponent's return approaches.
  const returnDepth=ball.lastTeam===1?clamp((ball.pos.z+12)/10,0,1):0;
  const desiredTilt=S.state==='rally'&&S.followingServe?travel*(ballDepth*.83-returnDepth*.96):0;
  serviceTilt=lerp(serviceTilt,desiredTilt,1-Math.exp(-12*dt));
- const pitch=THREE.MathUtils.degToRad(serviceTilt+lerp(15.44,16.52,clamp((lens-30.46)/(liveLens-30.46),0,1))+clamp((cz-baseZ)*1.35,-1.4,2.5));
+ // Fitted to two reference rally frames: 18.4 deg down at the base distance, about 0.55 deg more per metre back.
+ const pitch=THREE.MathUtils.degToRad(serviceTilt+lerp(15.44,18.4,travel)+travel*clamp((cz-baseZ)*.55,-1,1.5));
  camera.position.set(cx,cy,cz);camera.lookAt(cx,cy-Math.tan(pitch)*20,cz-20);setLens(lens);
 
 }
@@ -3266,7 +2520,7 @@ function poseLineup(dt){
  for(const [i,p] of players.entries()){
   const m=p.mesh,group=m.g,side=p.team===0?1:-1;
   const saved=m.lineupPose ||= {group,pos:new THREE.Vector3(),rot:new THREE.Quaternion(),scale:new THREE.Vector3(),
-   handPos:new THREE.Vector3(),mountRot:new THREE.Quaternion(),mountScale:new THREE.Vector3(),masked:[],hidden:[],shadowReceivers:[],joints:[],shins:[],shoes:[]};
+   handPos:new THREE.Vector3(),mountRot:new THREE.Quaternion(),mountScale:new THREE.Vector3(),masked:[],hidden:[],shadowReceivers:[],casters:[],joints:[],shins:[],shoes:[]};
   saved.pos.copy(group.position);saved.rot.copy(group.quaternion);saved.scale.copy(group.scale);
   lineupTransforms.push(saved);
   const frame=lineupTime*60,first=Math.floor(frame)%60,next=(first+1)%60;
@@ -3282,7 +2536,7 @@ function poseLineup(dt){
   // Counter-shift the pelvis as the chest travels toward the net. The head
   // stays above the forward foot instead of tipping the whole figure over.
   group.position.add(portraitTarget.set(-side*(i===1?.09:.045),.038+bob,0).multiplyScalar(scale).applyQuaternion(camera.quaternion));
-  portraitRotation.setFromEuler(new THREE.Euler(.23,side*.67,-side*(.305+sway*.72),'ZXY')).premultiply(camera.quaternion);
+  portraitRotation.setFromEuler(new THREE.Euler(.23,side*.67,-side*((unknown?0:.305)+sway*.72),'ZXY')).premultiply(camera.quaternion);
   group.quaternion.copy(portraitRotation);
   group.scale.multiplyScalar(scale);
   if(settings.theme==='mii'){
@@ -3299,6 +2553,11 @@ function poseLineup(dt){
   group.updateMatrixWorld(true);
 
   placeLineupLegs(m,side,scale,i,saved);
+  // The original's portraits stand with the feet planted wide under the name card.
+  if(!unknown)for(const [bone,turn] of [['leg_l1',.3],['leg_r1',-.3]]){
+   const leg=m.model?.getObjectByName(bone);
+   if(leg){saved.joints.push([leg,leg.quaternion.clone()]);leg.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),turn));leg.updateMatrixWorld(true)}
+  }
 
   // The player's palm and racket throat meet on the inward side in both columns.
   const mount=downloadedRacket&&m.model?.userData.strings?.parent;
@@ -3329,16 +2588,31 @@ function poseLineup(dt){
    if(obj.castShadow&&!obj.receiveShadow){
     saved.shadowReceivers.push(obj);obj.receiveShadow=true;
    }
+   // The enlarged portraits would throw giant shadows across the court; the original shows almost none.
+   if(obj.castShadow){saved.casters.push(obj);obj.castShadow=false}
    if(unknown){
     // Transparent guest face decals are quads extending past the solid head.
-    if((obj.material.transparent||obj.material.alphaTest>0)&&!mount?.getObjectById(obj.id)){saved.hidden.push(obj);obj.visible=false}
-    else{saved.masked.push([obj,obj.material]);obj.material=lineupMask}
+    if((obj.material.transparent||obj.material.alphaTest>0||/hair/i.test(obj.material.name))&&!mount?.getObjectById(obj.id)){saved.hidden.push(obj);obj.visible=false}
+    // Each skinned part gets its own copy: a shared skinning material can bind the wrong bones.
+    else{saved.masked.push([obj,obj.material]);obj.material=obj.userData.lineupMask ||= lineupMask.clone()}
    }else if(lineupFrames.includes(obj.material)||(obj.material.name==='Blue_tns_rkt'&&obj.geometry.boundingBox?.max.y>.1)){
     saved.masked.push([obj,obj.material]);obj.material=portraitFrames[p.team];
    }else if(settings.theme==='mii'&&(obj.name==='Tennis_shirt'||obj.name==='Collar'||/hair/i.test(obj.material.name))){
     saved.masked.push([obj,obj.material]);obj.material=lineupFinish(obj.material,obj.name==='Tennis_shirt'||obj.name==='Collar');
    }
   });
+  if(unknown&&saved.head){
+   const dome=saved.dome ||= new THREE.Mesh(new THREE.SphereGeometry(1,32,20),new THREE.MeshBasicMaterial({color:0x353349}));
+   if(dome.parent!==group)group.add(dome);
+   // The original's silhouettes share one plain round head, centred just above the question mark.
+   const [mx,my]=i===3?[.604,.573]:[.72,.272];
+   const forward=new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion);
+   const depth=saved.head.getWorldPosition(new THREE.Vector3()).sub(camera.position).dot(forward);
+   const ray=new THREE.Vector3(2*mx-1,1-2*(my-.06),.5).unproject(camera).sub(camera.position);
+   const world=camera.position.clone().addScaledVector(ray,depth/ray.dot(forward));
+   const radius=.058*2*depth*Math.tan(THREE.MathUtils.degToRad(camera.fov/2));
+   dome.position.copy(group.worldToLocal(world));dome.scale.setScalar(radius/group.scale.y);dome.scale.y*=1.12;dome.visible=true;
+  }
 
  }
  if(fading){
@@ -3357,6 +2631,7 @@ function restoreLineup(){
   const {group,pos,rot,scale,hand,mount,masked}=saved;
   group.position.copy(pos);group.quaternion.copy(rot);group.scale.copy(scale);
   if(saved.head)saved.head.scale.copy(saved.headScale);
+  if(saved.dome)saved.dome.visible=false;
   for(const [joint,rotation] of saved.joints)joint.quaternion.copy(rotation);
   for(const [shin,position,auto] of saved.shins){shin.position.copy(position);shin.matrixAutoUpdate=auto;shin.updateMatrix()}
   for(const [shoe,matrix,auto] of saved.shoes){shoe.matrixAutoUpdate=auto;shoe.matrix.copy(matrix);shoe.matrixWorldNeedsUpdate=true}
@@ -3366,6 +2641,7 @@ function restoreLineup(){
   for(const [part,material] of masked)part.material=material;
   for(const part of saved.hidden)part.visible=true;
   for(const part of saved.shadowReceivers)part.receiveShadow=false;
+  for(const part of saved.casters)part.castShadow=true;saved.casters.length=0;
   saved.shadowReceivers.length=0;saved.hidden.length=0;masked.length=0;
  }
  lineupTransforms.length=0;
@@ -3483,7 +2759,7 @@ function animate(dt,t){
  puffState.position.x+=dt;drawDivePuff();
  document.body.classList.toggle('live-rally',S.state==='rally'&&!S.paused);
  for(const p of players){const m=p.mesh,h=p.hand;
-  m.g.position.set(p.pos.x,0,p.pos.z);
+  drawnAt(p.stepStart,p.pos,drawnSpot);m.g.position.set(drawnSpot.x,0,drawnSpot.z);
   if(m.mixer){animateTennis(p,dt);continue}
   p.phase+=dt*(p.speed?13:2);
   const sw=p.speed?Math.sin(p.phase)*.6:0;m.legs[0].rotation.x=sw;m.legs[1].rotation.x=-sw;
@@ -3507,9 +2783,14 @@ function animate(dt,t){
  streakTip.position.copy(ball.pos);streakTail.position.copy(ball.pos);
  if(ball.fastServe&&ball.live&&ball.bounces===0&&historyCount>0)streakTail.position.copy(ballAt(.038));
  drawServeStreak();
- ballM.position.copy(ball.pos);
- ballM.position.y+=Math.max(0,BR*ballVisualScale-ball.pos.y);
- ballSh.position.set(ball.pos.x,.012,ball.pos.z);const sc=clamp(1.2-ball.pos.y*.15,.5,1.2);ballSh.scale.set(sc,sc,1);
+ // Near contact the ball is drawn from its true spot, so the pull onto the strings stays exact.
+ const pulled=players.some(p=>p.mesh.ballPull);
+ if(pulled)ballM.position.copy(ball.pos);else drawnAt(ballStepStart,ball.pos,ballM.position);
+ for(const p of players)if(p.mesh.ballPull)ballM.position.add(p.mesh.ballPull);
+ ballM.position.y+=Math.max(0,BR*ballVisualScale-ballM.position.y);
+ // The lineup shows only the players, as in the original: no ball resting by the baseline.
+ {const show=S.state!=='lineup'&&S.state!=='menu';ballM.visible=ballSh.visible=show}
+ ballSh.position.set(ballM.position.x,.012,ballM.position.z);const sc=clamp(1.2-ball.pos.y*.15,.5,1.2);ballSh.scale.set(sc,sc,1);
  updateMatchCamera(dt);updateTurfFilter(dt);poseLineup(dt);showOpeningCards();
  drawPointReactions();
  cheerAmt=Math.max(0,cheerAmt-dt*.45);updateCrowd(t);
@@ -3564,7 +2845,8 @@ const Replay={HZ:30,SEC:5,SLOW:.65,on:false,buf:[],n:0,head:0,acc:0,nodes:[],key
   this.camSave={p:camera.position.clone(),q:camera.quaternion.clone()};
   this.apply(this.frameAt(this.startTime));
   const landing=S.pointPos,endSide=landing.z>=0?1:-1;
-  this.cam.set(landing.x+(landing.x<0?9:-9),3.8,landing.z+endSide*5.7);
+  // Stay inside the side banks and end walls so they never fill the shot.
+  this.cam.set(clamp(landing.x+(landing.x<0?9:-9),-7.6,7.6),4.1,clamp(landing.z+endSide*5.7,-17.5,17.5));
   this.look.set(landing.x,.62,landing.z);
   msgTimer=0;$('msg').classList.remove('on');$('fb').classList.remove('on');$('side').classList.remove('on');
   $('replay').classList.add('on');setHint(settings.mode==='cam'?'Raise your racket hand to skip':'Press Space or click to skip')},
@@ -3581,13 +2863,27 @@ const Replay={HZ:30,SEC:5,SLOW:.65,on:false,buf:[],n:0,head:0,acc:0,nodes:[],key
   camera.position.copy(this.camSave.p);camera.quaternion.copy(this.camSave.q);
   $('replay').classList.remove('on');setHint('');const next=this.next;this.next=null;if(run&&next)later(.3,next)},
  skip(){if(this.on)this.finish()}};
-let lastT=performance.now(),acc=0;
-function frame(now){requestAnimationFrame(frame);const dt=Math.min(.05,(now-lastT)/1000);lastT=now;restoreLineup();
+let lastT=performance.now(),acc=0,stepBlend=1;
+const ballStepStart=new THREE.Vector3();
+function keepStepStart(){
+ for(const p of players)(p.stepStart ||= new THREE.Vector3()).copy(p.pos);
+ ballStepStart.copy(ball.pos);
+}
+// Where to draw something between its last two steps. A jump of over a metre is a placement: draw it there.
+function drawnAt(from,to,out){
+ return from&&from.distanceToSquared(to)<1?out.copy(from).lerp(to,stepBlend):out.copy(to);
+}
+const drawnSpot=new THREE.Vector3();
+function frame(now){requestAnimationFrame(frame);const dt=clamp((now-lastT)/1000,0,.05); // the first frame's timestamp can precede lastT
+ lastT=now;restoreLineup();
  if(Replay.on){Replay.update(S.paused?0:dt);renderer.render(scene,camera);return} // game time is frozen while the replay plays
  // Run the nearest whole number of physics steps for this frame. Stepping only
  // on a full remainder made a 60 Hz frame alternate between one, two and three
  // steps, which showed as a stutter in every moving player.
- if(!S.paused&&S.state!=='menu'){acc+=dt;while(acc>=DT/2&&!Replay.on){step(DT);acc-=DT}}
+ // A 120 Hz screen still lands some frames on no step and the next on two, so the scene is drawn
+ // half a step behind, blended between the last two steps: every frame moves by the time that passed.
+ if(!S.paused&&S.state!=='menu'){acc+=dt;while(acc>=DT/2&&!Replay.on){keepStepStart();step(DT);acc-=DT}}
+ stepBlend=clamp((acc+DT/2)/DT,0,1);
  if(Replay.on){acc=0;renderer.render(scene,camera);return} // replay began this frame: freeze the live scene as it is
  animate(S.paused?0:dt,now/1000);
  if(!S.paused&&(S.state==='toss'||S.state==='rally'||S.state==='between'))Replay.record(dt);
@@ -3768,6 +3064,8 @@ Promise.all([playersReady,racketReady,cuesReady]).then(()=>{
 $('bCam').onclick=()=>startGame('cam');
 $('bKeys').onclick=()=>startGame('keys');
 updateScore();
+// Test hook for automated play-throughs (?debug only).
+if(new URLSearchParams(location.search).has('debug'))window.rally={S,players,ball,ballMesh:ballM,settings,startGame,confirmPositions,toss,onSwing,Replay,rallyPlayer,scene,camera};
 }
 </script>
 </body>
