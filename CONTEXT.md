@@ -5,11 +5,10 @@ A browser tennis game in the spirit of Wii Sports Tennis: doubles, 1 human + 3 C
 
 ## Decisions so far
 - Regular forehand and backhand share the approved backhand timing, racket arc, torso turn and footwork. Mirror the lateral motion and swap the lead foot for the forehand. Wide shots and volleys have their own motions.
-- **Option B chosen: browser remake** (over running real Wii Sports in Dolphin with a webcam-to-DSU motion bridge).
 - **Models are Wii Mii bodies (2026-12-04, Kevin's call, supersedes the old "assets are original" decision):** the male/female bodies from Downloads (`Wii - Mii Channel - Mii - Body.zip`, BrawlCrate extracts, `models/mii/*.fbx`/`.dae` kept as source) are imported as the players. Regenerate the in-game files with `blender/mii/build_mii.py` (see below); do not hand-edit the GLBs. Later the same day Kevin superseded those with `Mii_Tennis.glb` (most recent download): a complete skinned tennis Mii study (face/hair, racket) - see the Players bullet; it now takes priority, male/female bodies are fallback.
 - **Single HTML file** (`index.html`), no build step. The only extra files the game loads are `models/mii/{male,female}Body.glb` over http(s); on file:// (where fetch is blocked) or if a GLB fails to load, the procedural players are the fallback, so file:// still plays.
 - **Wii-style control model:** players move automatically; the human only times swings.
-- **Can't be hosted as a Claude artifact:** the artifact frame blocks camera access. Run it locally in Chrome (file://, or `python3 -m http.server` then http://localhost:8000).
+
 
 ## Stack
 - Three.js r128 (cdnjs, global `THREE`), plus `GLTFLoader` from `three@0.128.0/examples/js/loaders/` (jsdelivr, matching r128) for the Mii GLBs
