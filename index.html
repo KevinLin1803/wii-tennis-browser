@@ -941,7 +941,8 @@ function animateTennis(p,dt){
  }
  // The unknown opponents stand upright with the knees bent wide, like the original's silhouettes.
  else if((S.state==='lineup'||S.state==='menu')&&p.team===1&&(S.state==='menu'||S.time<1.73))playBase(m,'mystery','ready_stance',{loop:true,fade:.2,rate:.4});
- else if(S.state==='lineup'||S.state==='menu')playBase(m,'idle','idle_calm',{loop:true,fade:.2});
+ // Named players wait with the reference file's own standing clip.
+ else if(S.state==='lineup'||S.state==='menu')playBase(m,'idle','idle_stand',{loop:true,fade:.2});
  else if(S.state==='serveReady')playBase(m,'wait',p.role==='front'?'ready_stance_low':'ready_stance',{loop:true,fade:.2,rate:.6});
  else playBase(m,'between','idle_stand',{loop:true,fade:.25});
  m.mixer.update(dt);
@@ -2592,7 +2593,8 @@ function poseLineup(dt){
    if(obj.castShadow){saved.casters.push(obj);obj.castShadow=false}
    if(unknown){
     // Transparent guest face decals are quads extending past the solid head.
-    if((obj.material.transparent||obj.material.alphaTest>0||/hair/i.test(obj.material.name))&&!mount?.getObjectById(obj.id)){saved.hidden.push(obj);obj.visible=false}
+    // Only the plain round head shows: the face, nose and hair stay hidden.
+    if((obj.material.transparent||obj.material.alphaTest>0||/hair/i.test(obj.material.name)||/^Head$|_(Forehead|Nose)$/.test(obj.name))&&!mount?.getObjectById(obj.id)){saved.hidden.push(obj);obj.visible=false}
     // Each skinned part gets its own copy: a shared skinning material can bind the wrong bones.
     else{saved.masked.push([obj,obj.material]);obj.material=obj.userData.lineupMask ||= lineupMask.clone()}
    }else if(lineupFrames.includes(obj.material)||(obj.material.name==='Blue_tns_rkt'&&obj.geometry.boundingBox?.max.y>.1)){
@@ -2604,14 +2606,14 @@ function poseLineup(dt){
   if(unknown&&saved.head){
    const dome=saved.dome ||= new THREE.Mesh(new THREE.SphereGeometry(1,32,20),new THREE.MeshBasicMaterial({color:0x353349}));
    if(dome.parent!==group)group.add(dome);
-   // The original's silhouettes share one plain round head, centred just above the question mark.
-   const [mx,my]=i===3?[.604,.573]:[.72,.272];
-   const forward=new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion);
-   const depth=saved.head.getWorldPosition(new THREE.Vector3()).sub(camera.position).dot(forward);
-   const ray=new THREE.Vector3(2*mx-1,1-2*(my-.06),.5).unproject(camera).sub(camera.position);
-   const world=camera.position.clone().addScaledVector(ray,depth/ray.dot(forward));
-   const radius=.058*2*depth*Math.tan(THREE.MathUtils.degToRad(camera.fov/2));
-   dome.position.copy(group.worldToLocal(world));dome.scale.setScalar(radius/group.scale.y);dome.scale.y*=1.12;dome.visible=true;
+   // The original's silhouettes share one plain round head. It rides on the body, so it
+   // stays on the shoulders at any window shape; the question mark is then placed on it.
+   dome.position.set(-.146,i===3?1.447:1.388,.225);dome.scale.set(.307,.343,.307);dome.visible=true;
+   dome.updateMatrixWorld(true);
+   const centre=dome.getWorldPosition(new THREE.Vector3());
+   const top=centre.clone().addScaledVector(new THREE.Vector3(0,1,0).applyQuaternion(camera.quaternion),.307*group.scale.y).project(camera);
+   centre.project(camera);
+   saved.domeScreen=[(centre.x+1)/2,(1-centre.y)/2,(top.y-centre.y)/2];
   }
 
  }
@@ -2741,7 +2743,10 @@ function showOpeningCards(){
   const reveal=clamp((time-1.66)/.52,0,1);
   flash.hidden=!(lineup&&p.team&&reveal>0&&reveal<1);
   if(unknown||!flash.hidden){
-   const x=i===3?'60.4%':'72%',y=i===3?'57.3%':'27.2%';
+   // Centre the question mark on the silhouette's round head, just below its middle.
+   const dome=p.mesh.lineupPose?.domeScreen;
+   const x=dome?100*dome[0]+'%':i===3?'60.4%':'72%',y=dome?100*(dome[1]+1.03*dome[2])+'%':i===3?'57.3%':'27.2%';
+   if(dome)mystery.style.width=(241*dome[2]).toFixed(2)+'vh';
    mystery.style.left=x;mystery.style.top=y;flash.style.left=x;flash.style.top=y;
    flash.style.opacity=Math.sin(Math.PI*reveal);
    flash.style.transform='translate(-50%,-50%) scale('+(.45+1.1*reveal)+')';
