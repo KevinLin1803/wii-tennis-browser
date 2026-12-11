@@ -820,7 +820,6 @@ const lateHold=.1;
 // The last clip time a swing shows before handing over to the next pose.
 const swingEnd=(m,name)=>swingFinish[name]??m.actions[name].getClip().duration;
 const swingBlendIn=.12;
-const swingStartsIn=name=>swingContact[name]+swingBlendIn;
 function swingClip(type,wide){
  if(type==='serve')return 'serve_swing_overhead';
  const side=type==='backhand'?'backhand':'forehand';
@@ -858,11 +857,15 @@ function animateTennis(p,dt){
  let untilContact=incoming?(arrival??(plan.pt.z-ball.pos.z)/ball.vel.z):Infinity;
  // Keep the racket at contact briefly while a late human input can still reach the ball. After that,
  // with no swing, the stroke plays on through as a miss instead of freezing at contact.
- if(incoming&&p===rallyPlayer()&&untilContact<0)untilContact=-untilContact<=lateHold?0:untilContact+lateHold;
+ if(incoming&&p===striker()&&untilContact<0)untilContact=-untilContact<=lateHold?0:untilContact+lateHold;
  const volleyPlan=plan?.mode==='volley';
  const strokeSide=volleyPlan?((plan.pt.x-p.target.x)*rside(p)>=0?'forehand':'backhand'):(plan?.stroke==='backhand'?'backhand':'forehand');
  const wide=!volleyPlan&&!!plan?.wide&&(plan.pt.x-p.pos.x)*rside(p)*(strokeSide==='backhand'?-1:1)>regularGroundstrokeReach;
  const nextSwing=swingClip(strokeSide,wide);
+ // The other side swings on its own timing. Our players wait turned and ready until you swing: a swing
+ // pressed early (or a camera wind-up) starts the forward swing at once (up to 0.3 s ahead, so it never crawls), arriving at contact with the ball.
+ const held=[S.pendingHit,S.windup].find(h=>h&&h.plan===plan);
+ const intoLead=p.team!==0?swingBlendIn:held?clamp(held.lead-swingContact[nextSwing],.06,.3):-Infinity;
  // A quick return can arrive while the last swing is still recovering.
  if(sw?.impact&&!sw.serviceMotion&&incoming&&untilContact<prepWindow&&sw.t>.3){p.swing=null;sw=null}
  if(sw){
@@ -889,7 +892,7 @@ function animateTennis(p,dt){
   if((!sw.serviceMotion||sw.t>=1.07)&&(!sw.volley||sw.t>=.88)&&(!sw.wide||sw.t>=1.12)){p.swing=null;sw=null}
  }
  // Past a swing's last frame, the base pose below takes over.
- const camReady=p===(S.state==='rally'?rallyPlayer():you)&&settings.mode==='cam'&&p.ready;
+ const camReady=p===(S.state==='rally'?striker():you)&&settings.mode==='cam'&&p.ready;
  const pointAge=S.time-(S.pointAt??-Infinity);
  const celebrating=S.state==='between'&&S.pointWinner===p.team&&pointAge>=0&&pointAge<1.2&&!Replay.on;
  // Waiting for the point: the file's own waiting clips. The server holds the racket across the body (ready_stance), as in the original; the others crouch ready.
@@ -915,9 +918,9 @@ function animateTennis(p,dt){
    }
   }
  }
- else if(incoming&&plan.mode!=='leave'&&untilContact<swingStartsIn(nextSwing)&&swingInto(nextSwing,untilContact)<swingEnd(m,nextSwing)){
+ else if(incoming&&plan.mode!=='leave'&&untilContact<swingContact[nextSwing]+intoLead&&swingInto(nextSwing,untilContact)<swingEnd(m,nextSwing)){
   // Blend from the turned-ready pose onto the clip's first frame, then let it run at its own speed into contact.
-  holdClip(m,'into'+nextSwing,nextSwing,swingInto(nextSwing,untilContact),swingBlendIn);
+  holdClip(m,'into'+nextSwing,nextSwing,swingInto(nextSwing,untilContact),intoLead);
   m.lastInto={name:nextSwing,at:S.time};
   if(untilContact>=0)assist=[plan.pt,-untilContact]; // a missed ball is never drawn onto the strings
  }
@@ -962,6 +965,8 @@ const back=t=>players.find(p=>p.team===t&&p.role==='back');
 const front=t=>players.find(p=>p.team===t&&p.role==='front');
 const you=players[0]; // The baseline teammate serves from either formation.
 function rallyPlayer(){return players[0].name==='You'?players[0]:players[1]}
+// As in the original, one swing controls both players on our side: it hits for whichever of them the ball is coming to.
+function striker(){const h=S.plan?.hitter;return h&&h.team===0?h:rallyPlayer()}
 const homeKits=players.slice(0,2).map(p=>Object.fromEntries(
  ['name','body','shirt','shorts','skin','hair','band','racket'].map(key=>[key,p[key]])));
 function rosterName(p){return p.name==='You'&&settings.theme==='mii'?'Matt':p.name}
@@ -1926,7 +1931,7 @@ function planReceive(returningServe){
    const reachable=after.filter(q=>q.b===1&&q.z*s<=Math.min(deepMax+1.2,HL+4));
    if(reachable.length)pt=reachable.reduce((a,q)=>Math.abs(q.y-height)<Math.abs(a.y-height)-.02?q:a)}}
  if(!pt)pt=bi>=0?sim[bi]:sim[sim.length-1];
- let mode=out&&b!==rallyPlayer()&&Math.random()<lvl(b).leave?'leave':'ground';
+ let mode=out&&b.team!==0&&Math.random()<lvl(b).leave?'leave':'ground';
  const r=rside(b),rel=(pt.x-b.pos.x)*r,stroke=rel>-.4?'forehand':'backhand';
  const seconds=(sim.indexOf(pt)+1)*DT;
  // Where the strings sit at contact, measured on each clip: [toward the racket side, ahead].
@@ -1988,7 +1993,7 @@ const CAM_LAG=.18; // Maximum history available for delayed camera frames.
 let cameraFrameTime=0,cameraInputLag=0;
 function cameraContactBall(){
  const earlier=ballAt(cameraInputLag);
- return earlier.z-rallyPlayer().pos.z < -2.4 ? ball.pos : earlier;
+ return earlier.z-striker().pos.z < -2.4 ? ball.pos : earlier;
 }
 // Sample the actual path so camera-lag compensation also follows bounces and net deflections.
 const ballHistory=Array.from({length:Math.ceil(CAM_LAG/DT)+1},()=>new THREE.Vector3());
@@ -2000,17 +2005,20 @@ function ballAt(lag){
  return sample(whole).clone().lerp(sample(Math.min(whole+1,historyCount)),ticks-whole);
 }
 function hitWindowOpen(){ // camera swings only count while the ball is coming at you and close (stops side switches and fidgets firing shots)
- const pl=S.plan;if(S.state!=='rally'||!ball.live||ball.lastTeam===0||!pl||pl.hitter!==rallyPlayer())return false;
- const dz=cameraContactBall().z-rallyPlayer().pos.z;return dz>-2.4&&dz<1.4} // opens at the contact zone, so a take-back before the ball arrives is ignored; a little past it still says "Too late"
+ const pl=S.plan;if(S.state!=='rally'||!ball.live||ball.lastTeam===0||!pl||pl.hitter!==striker())return false;
+ const dz=cameraContactBall().z-striker().pos.z;return dz>-2.4&&dz<1.4} // opens at the contact zone, so a take-back before the ball arrives is ignored; a little past it still says "Too late"
 function humanHit(g){
- const you=rallyPlayer();
+ const you=striker();
  const b=g.src==='cam'?cameraContactBall():ball.pos;
- const r=rside(you),need=(b.x-you.pos.x)*r>=0?'forehand':'backhand'; // the game always picks the stroke from the ball's side: no "wrong side"
- const pl=S.plan,miss=t=>{
+ const pl=S.plan,r=rside(you),planned=pl?.hitter===you&&pl.mode!=='leave';
+ // The game picks the stroke (no "wrong side"): the same side the player is already turned to, else the ball's side.
+ const need=planned?(pl.mode==='volley'?((pl.pt.x-you.target.x)*r>=0?'forehand':'backhand'):pl.stroke==='backhand'?'backhand':'forehand')
+  :(b.x-you.pos.x)*r>=0?'forehand':'backhand';
+ const miss=t=>{
   if(you.swing)return;
   startSwing(you,g.type==='serve'?'serve':need);sfx.whoosh();feedback(t);
  };
- if(!ball.live||ball.lastTeam===0||!pl||pl.hitter!==rallyPlayer())return miss('');
+ if(!ball.live||ball.lastTeam===0||!pl||pl.hitter!==striker())return miss('');
  if(ball.serve&&ball.bounces===0)return miss('Too early');
  const dz=b.z-you.pos.z;
  if(dz<-2.4)return miss(dz>-8?'Too early':'');
@@ -2020,11 +2028,11 @@ function humanHit(g){
  feedback(Math.abs(e)<.25?'Perfect!':e<-.6?'Early':e>.6?'Late':'');
  // An early press is a swing already on its way: the aim and timing are set now, but the racket meets
  // the ball where the clip's strings are, as the CPU players do, so the ball is seen on the strings.
- if(g.src!=='cam'&&pl.arrival>S.time+.01){S.pendingHit={g,e,need,plan:pl};return}
+ if(g.src!=='cam'&&pl.arrival>S.time+.01){S.pendingHit={g,e,need,plan:pl,lead:S.pendingHit?.plan===pl?S.pendingHit.lead:pl.arrival-S.time};return}
  humanStrike(g,e,need,b);
 }
 function humanStrike(g,e,need,b){
- const you=rallyPlayer(),r=rside(you),p=clamp(g.power,1,2.4);
+ const you=striker(),r=rside(you),p=clamp(g.power,1,2.4);
  const straight=clamp(b.x,-HW+.6,HW-.6);
  const aimX=Number.isFinite(g.aim)
   ?lerp(straight,Math.sign(g.aim)*(HW-.35),Math.abs(g.aim))
@@ -2125,7 +2133,8 @@ function step(dt){
   const held=S.pendingHit;
   if(held&&(held.plan!==pl||!ball.live||ball.lastTeam===0))S.pendingHit=null;
   else if(held&&(prevZ-pl.pt.z)*(ball.pos.z-pl.pt.z)<=0){S.pendingHit=null;humanStrike(held.g,held.e,held.need,ball.pos)}
-  if(pl&&pl.hitter!==rallyPlayer()&&pl.mode!=='leave'&&ball.live&&ball.lastTeam!==pl.hitter.team){
+  // Only the other side's players hit on their own; ours wait for your swing.
+  if(pl&&pl.hitter.team!==0&&pl.mode!=='leave'&&ball.live&&ball.lastTeam!==pl.hitter.team){
    const h=pl.hitter,hz=pl.pt.z;
    if((prevZ-hz)*(ball.pos.z-hz)<=0){const okB=pl.mode==='volley'?ball.bounces===0:ball.bounces===1;
     if(okB&&Math.abs(ball.pos.x-h.pos.x)<1.6&&ball.pos.y<2.6&&ball.pos.y>.15)aiHit(h,pl.mode);else pl.mode='leave'}}
@@ -2772,7 +2781,7 @@ function animate(dt,t){
   let th=.9,ph=.5;
   const pl=S.plan;
   let twoHand=false;
-  if(p===(S.state==='rally'?rallyPlayer():you)&&settings.mode==='cam'&&!p.swing){const r=p.ready||'ready';
+  if(p===(S.state==='rally'?striker():you)&&settings.mode==='cam'&&!p.swing){const r=p.ready||'ready';
    if(r==='ready'){th=1.85;ph=.2;twoHand=true} // racket held out in front, centred
    else{th=r==='forehand'?-1.1:3.3;ph=.25}}
   else if(pl&&pl.hitter===p&&ball.live&&ball.lastTeam!==p.team){const rel=(ball.pos.x-p.pos.x)*rside(p);th=rel>=0?-1.1:3.3;ph=.25}
@@ -2802,7 +2811,7 @@ function animate(dt,t){
  if(msgTimer>0){msgTimer-=dt;if(msgTimer<=0)$('msg').classList.remove('on')}
  if(fbTimer>0){fbTimer-=dt;if(fbTimer<=0)$('fb').classList.remove('on')}
  const pl=S.plan,sd=$('side');
- if(pl&&pl.hitter===rallyPlayer()&&ball.live&&ball.lastTeam===1&&pl.arrival-S.time<=.48){
+ if(pl&&pl.hitter===striker()&&ball.live&&ball.lastTeam===1&&pl.arrival-S.time<=.48){
   const right=pl.pt.x>=pl.hitter.target.x;
   const forehand=pl.stroke?pl.stroke==='forehand':(pl.pt.x-pl.hitter.target.x)*rside(pl.hitter)>=0;
   sd.textContent=forehand?'Forehand':'Backhand';sd.style.left=right?'auto':'8%';sd.style.right=right?'8%':'auto';sd.classList.add('on');
@@ -2927,6 +2936,13 @@ const Gest={hist:[],last:0,lock:{type:'',until:0},side:'ready',
   if(!freshReturn&&t-this.last<420)return true;
   const maxH=Math.max(...this.hist.filter(q=>t-q.t<700).map(q=>q.h));
   const fwdDown=Math.hypot(Math.min(vh,0),vh<1?Math.max(vd,0):0); // serve: down and/or toward the camera; forward only counts while the hand isn't rising
+  // Wind-up: a wrist speeding up as a return comes in starts the forward swing on screen, so the player
+  // moves with your arm instead of waiting for the full burst. The shot itself still needs the full burst below.
+  const due=S.plan;
+  if(S.state==='rally'&&due&&due.hitter.team===0&&ball.live&&ball.lastTeam===1&&S.windup?.plan!==due&&due.arrival-S.time<.45){
+   const last=this.hist[this.hist.length-2],dw=last?(t-last.t)/1000:0;
+   if(dw>=.012&&Math.hypot(s-last.s,h-last.h,d-last.d)/dw>2.5/settings.sens)S.windup={plan:due,lead:due.arrival-S.time};
+  }
   let g=null;
   if(S.state==='toss'&&t-(S.tossAt||0)<250)return true; // just tossed: the raise itself can't be the serve
   if(S.state==='toss'&&maxH>.9&&fwdDown>T*.7)g={type:'serve',speed:fwdDown,aim:swingAim(H*(s-ref.s),h-ref.h,d-ref.d)};
@@ -2946,7 +2962,7 @@ const Gest={hist:[],last:0,lock:{type:'',until:0},side:'ready',
    g.power=clamp(g.speed/(g.ref||T),1,2.4);g.src='cam';onSwing(g)}
   return true}};
 let gestT=0;
-function onSide(side){(S.state==='rally'?rallyPlayer():you).ready=side;$('mv').textContent=side==='ready'?'Racket: ready (middle)':'Racket: '+side+' side'}
+function onSide(side){(S.state==='rally'?striker():you).ready=side;$('mv').textContent=side==='ready'?'Racket: ready (middle)':'Racket: '+side+' side'}
 function showGesture(g){const n=g.type==='serve'?(S.state==='toss'?'Serve':'Overhead'):g.type==='ready'?'Swing':g.type[0].toUpperCase()+g.type.slice(1);$('gest').textContent=n+' '+g.power.toFixed(1)+'x';clearTimeout(gestT);gestT=setTimeout(()=>$('gest').textContent='',1200)}
 
 let camOn=false;
@@ -3070,7 +3086,7 @@ $('bCam').onclick=()=>startGame('cam');
 $('bKeys').onclick=()=>startGame('keys');
 updateScore();
 // Test hook for automated play-throughs (?debug only).
-if(new URLSearchParams(location.search).has('debug'))window.rally={S,players,ball,ballMesh:ballM,settings,startGame,confirmPositions,toss,onSwing,Replay,rallyPlayer,scene,camera};
+if(new URLSearchParams(location.search).has('debug'))window.rally={S,players,ball,ballMesh:ballM,settings,startGame,confirmPositions,toss,onSwing,Replay,rallyPlayer,striker,scene,camera};
 }
 </script>
 </body>
