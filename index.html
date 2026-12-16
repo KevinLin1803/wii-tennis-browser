@@ -93,9 +93,10 @@ body.live-rally:not(:has(#replay.on)) .score{opacity:0;pointer-events:none}
 .score .pts{min-width:24px;margin:0;text-align:center;color:white;font:600 17px/1 Arial,sans-serif;font-variant-numeric:tabular-nums}
 .score .srv{width:5px;height:5px;border:0;margin:0 2px}
 .score .call{position:absolute;width:1px;height:1px;min-height:0;clip-path:inset(50%);overflow:hidden;white-space:nowrap}
-#replay{left:0;top:auto;bottom:15px;transform:none;border:0;border-top:3px solid #bf342e;border-radius:0;
- background:rgba(29,32,33,.84);font:italic 700 14px/1.4 Arial,sans-serif;text-transform:none;letter-spacing:.04em;padding:1px 20px 2px 29px}
-#replay::before{content:'››';left:9px;top:2px;background:none;color:#ed6960;width:auto;height:auto;margin:0;animation:none}
+/* The original's replay strip: three orange arrows and a bold italic "Replay" on a dark bar with a thin red top line, bottom left, about a quarter of the screen wide. */
+#replay{left:0;top:auto;bottom:9vh;transform:none;border:0;border-top:.45vh solid #d8342c;border-radius:0;box-sizing:border-box;width:27vw;
+ background:linear-gradient(90deg,rgba(24,26,27,.88) 78%,transparent 78%),repeating-linear-gradient(115deg,rgba(24,26,27,.88) 0 .9vh,rgba(58,61,62,.7) .9vh 1.8vh) right/22% 100% no-repeat;font:italic 700 3.4vh/1.25 Arial,sans-serif;text-transform:none;letter-spacing:.03em;padding:.2vh 2vw .4vh 7.2vh;text-shadow:0 .2vh 0 #000}
+#replay::before{content:'\25B6\25B6\25B6';left:2.2vh;top:50%;transform:translateY(-50%);font:normal 1.9vh/1 Arial,sans-serif;letter-spacing:-.2vh;background:none;color:#f39a1f;width:auto;height:auto;margin:0;animation:none}
 #openingCards{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:2;font:500 clamp(10px,min(2vw,3.8vh),22px)/1.12 Arial,sans-serif;color:white;text-align:center}
 #openingCards[hidden],.intro-card[hidden],.mystery[hidden],#serverTag[hidden],#startWord[hidden]{display:none}
 .intro-card,.mystery,#serverTag{position:absolute;transform:translate(-50%,-100%)}
@@ -128,6 +129,7 @@ body.opening-sequence .score .pts[data-love="true"]::before{content:'0'}
 #openingCards{font-weight:400}
 .intro-card span,.intro-card small{text-shadow:0 1px 1px #333}
 .intro-card small{background:#008cf6}
+#openingCards.serving .intro-card small{text-shadow:none}
 .intro-face{display:none}
 #openingCards.serving .intro-face{position:absolute;display:block;overflow:hidden;bottom:0;left:0;width:25%;height:174%;border-radius:49% 49% 35% 35%;border:2px solid #008ed0;background:#588da8;box-sizing:border-box}
 #openingCards.serving .away .intro-face{border-color:#afa994;background:#aaa58e}
@@ -141,14 +143,14 @@ body.opening-sequence .score .pts[data-love="true"]::before{content:'0'}
 
 .score-head{display:contents}
 .game-marks{display:none}
-body.opening-score .game-marks{position:fixed;top:9.4vh;height:6.8vh;min-width:13vw;box-sizing:border-box;display:flex;align-items:center;gap:1.95vh;border:2px solid #a6a89e;background:#13130fd6}
+body.opening-score .game-marks{position:fixed;top:9.4vh;height:6.8vh;min-width:8vw;box-sizing:border-box;display:flex;align-items:center;gap:1.95vh;border:2px solid #a6a89e;background:#13130fd6}
 body.opening-score .marks-home{left:0;justify-content:flex-end;border-left:0;border-radius:0 1.6vh 1.6vh 0;padding-right:1.8vh}
 body.opening-score .marks-away{right:0;border-right:0;border-radius:1.6vh 0 0 1.6vh;padding-left:1.8vh}
 .game-marks i{height:5.35vh;width:5.35vh;border-radius:50%;border:.6vh solid #a0a298;background:#1c1e1a;box-shadow:inset 0 0 .4vh #000}
 .game-marks i.won{background:#f7df2e;border-color:#fff6a4}
 body.opening-score .score{box-sizing:border-box;top:9.4vh;width:min(39vw,69vh);height:6.8vh;padding:0;border:2px solid #abafa3;border-radius:1.8vh;background:linear-gradient(#252824b8,#0d100dd1)}
 body.opening-score .score-team{display:contents}
-body.opening-score .score-head{display:block;position:absolute;bottom:.2vh;width:8vh;height:10.7vh;overflow:hidden}
+body.opening-score .score-head{display:block;position:absolute;bottom:.2vh;width:min(8vh,4.6vw);height:min(10.7vh,6.15vw);overflow:hidden}
 body.opening-score .score-head img{position:absolute;left:-29%;top:-21%;width:160%;height:132%;object-fit:fill}
 body.opening-score .score-team:first-child .score-head:nth-child(1){left:3%}
 body.opening-score .score-team:first-child .score-head:nth-child(2){left:15%}
@@ -156,9 +158,10 @@ body.opening-score .score-team:nth-of-type(2) .score-head:nth-last-child(2){righ
 body.opening-score .score-team:nth-of-type(2) .score-head:last-child{right:4%}
 body.opening-score .score .srv{display:none}
 body.opening-score .score .pts{position:absolute;bottom:-.05em;color:#f5f5f1;font:500 min(3.1vw,5.3vh)/1.06 Arial,sans-serif}
-body.opening-score #p0{right:55%}
-body.opening-score #p1{left:53%}
-body.opening-score .score>span{font:500 4.5vh/1 Arial,sans-serif}
+body.opening-score #p0{right:calc(50% + .6em)}
+body.opening-score #p1{left:calc(50% + .6em)}
+/* The dash sits dead centre at the numbers' height and size, so it scales with them in any window shape */
+body.opening-score .score>span{position:absolute;left:50%;transform:translateX(-50%);bottom:-.05em;color:#f5f5f1;font:500 min(3.1vw,5.3vh)/1.06 Arial,sans-serif}
 body.opening-score .score .pts[data-love="true"]::before{content:'0'}
 body.opening-score-wait .score{visibility:hidden}
 @media(hover:hover){body.match-active #menuBtn:not(:hover):not(:focus-visible){opacity:0}}
@@ -191,7 +194,7 @@ body.opening-score-wait .score{visibility:hidden}
 #positionsPanel #formatSingle:active{transform:translateY(.4vh)}
 body:has(#positionsPanel:not([hidden])) #menuBtn,body:has(#positionsPanel:not([hidden])) .score,body:has(#positionsPanel:not([hidden])) #hint{visibility:hidden}
 #startWord{transform:translate(-50%,calc(-50% + .5vh)) scaleX(1.30)}
-body.opening-score .score .pts{bottom:.20em}
+body.opening-score .score .pts,body.opening-score .score>span{bottom:.20em}
 
 
 #positionsPanel::before{content:'';position:absolute;inset:0;background:#091204;opacity:var(--setup-shade,0);pointer-events:none}
@@ -214,7 +217,7 @@ body.opening-score .score-head img{height:14.12vh;top:-2.25vh}
 <body>
 <div id="game"></div>
 <section id="positionsPanel" hidden aria-labelledby="positionsInstruction">
-  <h2 id="positionsInstruction">Choose your position, then press Start.</h2>
+  <h2 id="positionsInstruction">Choose positions and press Start.</h2>
   <button type="button" id="formatBack"><span class="back-symbol" aria-hidden="true">‹</span> Main Menu</button>
   <div class="position-slots" role="group" aria-label="Your doubles position">
     <button type="button" id="slotBase" aria-label="Play the baseline position" aria-pressed="true"><span>Baseline</span></button>
@@ -228,8 +231,8 @@ body.opening-score .score-head img{height:14.12vh;top:-2.25vh}
 </section>
 <div id="openingCards" hidden><div id="startWord" hidden>Start</div><div id="serverTag" hidden>Server</div><img id="serverArrow" hidden alt="" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGwAAAA4CAYAAAAYeR0sAAAB2UlEQVR4nO3cy2rDMBAF0ESb7gvh9v+/rqHQfVctXgRM8WNsax53NHdhSOzIso4nkbzI/YG331uFJu3r+XP37kRFnjZtCo0jk1Obv/DtTmUrL5+29GYlVuYubWtnxT//PZrkoIpPlhzakYMrdlkb/12UvXXa8/P9Sr+GDD6+N/dvFctqhUk+LDl5pR+WCEzSSKHZYInBJI0Vmj7WITBJo4Wmi3UYTNJ4oelhnQKTpNB0sE6DSU40OhqUrv90hRXaNayzDyYufSUWmi1Wl9+wQrPD6jbpKLSbCVbXWeLIaDDC6j6tHxENhlgq67CR0GCMpbZwHgENDlhqYNnR4ISlCpYVDY5Y6mDZ0OCMZQKWBQ0BsMzA2NEQBMsUjBUNgbDMwdjQEAzLBYwFDQGx3MCioyEolitYVDQExnIHi4aG4FghwKKggQArDJg3GkiwQoF5oYEIKxyYNRrIsEKCWaGBECssmDYaSLFCg2mhgRgrPFhvNJBjUYBJgx0M72eTQ4FJ73qsoEixolcXDdgVNCTCogI7g4ZkWFNoOjrPo+NfBjJh0VVY70Fmw6IF6zHYjFjUYFcGnRWLHuzM4DNjpQA7gsCOlQZMgpEBKxXYFkoWrHRgtwWcTFjT9fwBg+F8kZDH2PQAAAAASUVORK5CYII="></div>
 
-<div class="game-marks marks-home" role="img" aria-label="Home team, zero games won"><i></i><i></i></div>
-<div class="game-marks marks-away" role="img" aria-label="Away team, zero games won"><i></i><i></i></div>
+<div class="game-marks marks-home" role="img" aria-label="Home team, zero games won"><i></i></div>
+<div class="game-marks marks-away" role="img" aria-label="Away team, zero games won"><i></i></div>
 <div class="score" aria-label="Match score">
   <div class="score-team" aria-label="You and Pip"><span class="score-head"><img alt="You"></span><span class="score-head"><img alt="Pip"></span><span class="srv" id="srv0"></span><span class="pts" id="p0">0</span></div>
   <span aria-hidden="true">–</span>
@@ -579,7 +582,7 @@ function fitRacket(model,team){
 // Clips come only from the rebound players (blender/mii/players/rebind_players.py).
 // Racket-ball contact in each swing clip, read from the racket-head path (24 fps source).
 // Forehand meets the ball early in the clip, racket level out to the right at the waist (as in the reference), not upright by the head.
-const swingContact={forehand:.035,backhand:.14,forehand_wide_lunge:.06,backhand_wide_lunge:.125,serve_swing_overhead:.145};
+const swingContact={forehand:.035,backhand:.14,forehand_wide_lunge:.015,backhand_wide_lunge:.06,serve_swing_overhead:.145,volley_forehand:2/24,volley_backhand:3/24}; // volleys: short punch clips (blender/mii/players/author_clips.py)
 const skeletonClips=['idle_calm','idle_stand','ready_stance_low','ready_stance','ready_turned_forehand','ready_turned_backhand',
  ...Object.keys(swingContact),'serve_ball_toss','serve_stance_holding_ball','celebrate_jump','celebrate_clap',
  ...['left','right'].flatMap(s=>['facing_front','side_on'].flatMap(f=>['shuffle_'+s+'_'+f,'shuffle_'+s+'_'+f+'_low']))];
@@ -742,6 +745,12 @@ function buildTennisPlayer(o,tpl){
  g.add(model);g.rotation.y=o.team===0?Math.PI:0;
  const mixer=new THREE.AnimationMixer(model);
  const actions=Object.fromEntries(tpl.animations.map(clip=>[clip.name,mixer.clipAction(clip)]));
+ // Split clips so a running player can take the racket back: the steps' legs, and the turned-ready upper body.
+ for(const clip of tpl.animations){
+  const legs=clip.tracks.filter(t=>legBones.test(t.name)),upper=clip.tracks.filter(t=>!legBones.test(t.name));
+  if(clip.name.startsWith('shuffle_'))actions[clip.name+'_legs']=mixer.clipAction(new THREE.AnimationClip(clip.name+'_legs',clip.duration,legs));
+  if(clip.name.startsWith('ready_turned_')||clip.name==='ready_carry')actions[clip.name+'_upper']=mixer.clipAction(new THREE.AnimationClip(clip.name+'_upper',clip.duration,upper));
+ }
  return{g,model,handBone,mixer,actions,action:null,animationKey:null};
 }
 function playTennis(m,key,name,{time=0,rate=1,loop=false,fade=0}={}){
@@ -757,9 +766,6 @@ function playTennis(m,key,name,{time=0,rate=1,loop=false,fade=0}={}){
  const fromSwing=typeof m.animationKey==='object';
  if(fade&&fromSwing)fade=Math.max(fade,.3);
  if(previous&&previous!==action){
-  // A swing keeps moving while it fades out, so the follow-through never freezes. Past a high finish
-  // it settles slowly, so the clip's sag below the finish doesn't show through the blend.
-  if(fromSwing&&fade)previous.timeScale=swingFinish[previous.getClip().name]!=null?.3:1;
   // three.js fadeOut() always starts from full weight, which pops a clip that was still blending in.
   if(fade)previous._scheduleFading(fade,previous.getEffectiveWeight(),0);else previous.stop();
  }
@@ -773,12 +779,17 @@ function playTennis(m,key,name,{time=0,rate=1,loop=false,fade=0}={}){
  m.action=action;m.animationKey=key;
 }
 // Source frames: planted at 7, rising at 8, contact at 9, apex around 14, lead foot down at 24.
-const tossRiseTime=.50,tossHeight=1.327;
+const tossRiseTime=.50,tossHeight=1.14; // the swing clip reaches contact 0.145 s after the press, so an apex press meets the ball as it falls onto the strings (2.12 m)
 const tossGravity=2*tossHeight/(tossRiseTime*tossRiseTime),tossSpeed=tossGravity*tossRiseTime;
-const serveLead=4/60,servePeak=13/60;
+const servePeak=13/60;
 // The server stays planted only until the serve clip ends (0.23 s after contact), then moves off.
-const serveLand=.2;
-const tossLoadAt=.36,tossLoadTime=.22;
+const serveLand=.38;
+const serveLead=.145; // the press starts serve_swing_overhead at its first frame; its contact frame is 0.145 s in
+// A 53 m/s serve from a 2.4 m contact can only clear the net and land in the box with a steep topspin dip.
+const fastServeGravity=30;
+// The dip is topspin: at the bounce it kicks on at a normal height and loses some pace, so it can be returned.
+function fastServeKick(v){v.y*=Math.sqrt(G/fastServeGravity);v.x*=.72;v.z*=.72}
+const serveTiltTurn=new THREE.Quaternion().setFromEuler(new THREE.Euler(.5,0,0));
 function aimCourtJoint(bone,end,worldPoint,blend){
  const parent=bone.parent,at=bone.position;
  const from=parent.worldToLocal(end.getWorldPosition(new THREE.Vector3())).sub(at).normalize();
@@ -791,14 +802,9 @@ function aimCourtJoint(bone,end,worldPoint,blend){
 // Strings at contact, measured in play with no body correction (median over a 75 s bot round): metres toward the racket side (backhand: across), and ahead.
 const strikeReach=(pt,stroke)=>stroke==='forehand'?[1.05,.67]:[-.37,.96];
 const strikeHeight={forehand:.91,backhand:.84};
-// The forehand ends on its high finish over the left shoulder, held briefly, instead of the clip's sag to the hip.
-// Where each groundstroke reaches its high finish. Past it the forehand sags across the hips and the
-// backhand holds, then snaps sideways at the clip's end, so both hand over to the next pose here.
-const swingFinish={forehand:.19,backhand:.30};
-// How long after contact the body stays planted: until the swing hands over, a moment early so the
-// player is already moving (and stepping) as the swing blends out, instead of standing still.
-const plantedAfterContact=name=>swingFinish[name]!=null?swingFinish[name]-swingContact[name]-.03:.38;
-const prepWindow=.55,celebrateJump=.29;
+const legBones=/^(all_root|skl_root|hip|leg_[lr][12]|ankle_[lr])\./;
+// Every clip plays from its first frame to its last at its own speed: nothing is held, slowed or cut short.
+const prepWindow=.55;
 // Hold one clip frame: the game moves the playhead itself.
 function holdClip(m,key,name,time,fade){
  playTennis(m,key,name,{rate:0,fade});
@@ -807,7 +813,7 @@ function holdClip(m,key,name,time,fade){
 // Looping poses (steps, ready, idle) hold at least 0.18 s, so they never flicker between each other.
 function playBase(m,key,name,opts){
  const now=performance.now()/1000;
- if(m.animationKey!==key&&m.baseKey===m.animationKey&&now-m.baseAt<.18)return;
+ if(m.animationKey!==key&&m.baseKey===m.animationKey&&now-m.baseAt<.18&&!opts.force)return;
  if(m.animationKey!==key){m.baseKey=key;m.baseAt=now}
  playTennis(m,key,name,opts);
 }
@@ -816,13 +822,11 @@ function playBase(m,key,name,opts){
 function swingInto(name,untilContact){
  return Math.max(0,swingContact[name]-untilContact);
 }
-const lateHold=.1;
-// The last clip time a swing shows before handing over to the next pose.
-const swingEnd=(m,name)=>swingFinish[name]??m.actions[name].getClip().duration;
-const swingBlendIn=.12;
-function swingClip(type,wide){
+const clipLength=(m,name)=>m.actions[name].getClip().duration;
+function swingClip(type,wide,volley){
  if(type==='serve')return 'serve_swing_overhead';
  const side=type==='backhand'?'backhand':'forehand';
+ if(volley)return 'volley_'+side;
  return wide?side+'_wide_lunge':side;
 }
 // The characters move only by their clips. Near contact only the drawn ball is eased onto the strings,
@@ -841,12 +845,59 @@ function meetBall(m,point,fromContact){
   if(release<1)m.ballPull=fix.leave.clone().multiplyScalar(1-release);
   return;
  }
+ // A long reach (the wide lunges): in the last 0.15 s the body stretches out toward the ball along the ground,
+ // leaving at most 0.3 m for the drawn ball to cover, then settles back after contact.
+ const across=new THREE.Vector3(point.x-at.x,0,point.z-at.z).add(m.reach),far=across.length();
+ if(S.state==='rally'&&!ball.serviceFlight&&far>.3&&far<1.1){
+  const want=across.multiplyScalar(Math.min(.6,far-.3)/far*(1-ease(clamp(-fromContact/.2,0,1))));
+  m.reach.add(want.sub(m.reach).clampLength(0,1.6*m.dt));m.reachHeld=true}
  // In the last 0.1 s the ball's drawn path bends gently toward the strings.
  const weight=1-ease(clamp(-fromContact/.1,0,1)),miss=at.sub(point);
  if(weight>0&&miss.length()<.5)m.ballPull=miss.multiplyScalar(weight);
 }
+// The upper-body take-back or racket carry layered over running legs; faded out whenever anything else plays.
+function mixUpdate(m,dt){
+ const up=m.upperWant?m.actions[m.upperWant]:null;
+ if(m.upperAct!==up){
+  if(m.upperOut&&m.upperOut!==up)m.upperOut.stop();
+  m.upperOut=m.upperAct;
+  if(up){up.reset();up._s=0;up.setLoop(THREE.LoopRepeat,Infinity);up.play()}
+  m.upperAct=up;
+ }
+ // The layer's share of the chest rises or falls in a straight line (in .08 s / .1 s), so its weight is set from the
+ // clips under it; a plain weight fade of a heavy layer would swing the whole pose in the last frame or two.
+ if(m.upperOut===m.upperAct)m.upperOut=null;
+ let under=0;
+ for(const k in m.actions){const a=m.actions[k];if(a.isRunning()&&!/_(upper|legs)$/.test(k))under+=a.getEffectiveWeight()}
+ for(const a of [m.upperOut,m.upperAct]){
+  if(!a)continue;
+  a._s=a===m.upperAct?Math.min(upperShare,a._s+dt/.08*upperShare):Math.max(0,a._s-dt/.1*upperShare);
+  if(a._s>0)a.setEffectiveWeight(Math.max(under,.2)*a._s/(1-a._s));else if(a!==m.upperAct)a.stop();
+ }
+ m.mixer.update(dt);
+ // The chest hangs off the root, which the steps turn their own way: aim it as the take-back pose has it.
+ // The fading-out layer counts too, so the aim eases with the real layer weights instead of dropping at a switch.
+ if(m.upperOut&&(m.upperOut===m.upperAct||!m.upperOut.isRunning()))m.upperOut=null;
+ let pose=null,sum=0;
+ for(const a of [m.upperOut,m.upperAct]){
+  if(!a)continue;
+  const p=upperPose(a.getClip()),w=a._s;
+  if(!p||!(w>0))continue;
+  pose=pose?pose.slerp(p,w/(sum+w)):p.clone();sum+=w}
+ const root=m.model.getObjectByName('skl_root'),chest=m.model.getObjectByName('chest');
+ if(root&&chest&&pose)chest.quaternion.slerp(root.quaternion.clone().invert().multiply(pose),clamp(sum/upperShare,0,1));
+}
+const upperShare=6/7; // the old fixed weight of 6 against a base of 1
+const upperPoses={};
+function upperPose(clip){
+ if(clip.name in upperPoses)return upperPoses[clip.name];
+ const full=clip.name.replace(/_upper$/,''),src=Object.values(players[0].mesh.actions).find(a=>a.getClip().name===full)?.getClip();
+ const q=n=>{const t=src?.tracks.find(x=>x.name===n+'.quaternion');if(!t)return null;const v=t.createInterpolant().evaluate(0);return new THREE.Quaternion(v[0],v[1],v[2],v[3])};
+ const root=q('skl_root'),chest=q('chest');
+ return upperPoses[clip.name]=root&&chest?root.multiply(chest):null;
+}
 function animateTennis(p,dt){
- const m=p.mesh,plan=S.plan;
+ const m=p.mesh,plan=S.plan;m.upperWant=null;
  let sw=p.swing,assist=null;
  m.ballPull=null;
  // The clips carry their own jumps, lunges and turns.
@@ -855,100 +906,100 @@ function animateTennis(p,dt){
  const incoming=plan?.hitter===p&&ball.live&&ball.lastTeam!==p.team&&ball.bounces<=1&&Math.abs(ball.vel.z)>.01;
  const arrival=Number.isFinite(plan?.arrival)?plan.arrival-S.time:null;
  let untilContact=incoming?(arrival??(plan.pt.z-ball.pos.z)/ball.vel.z):Infinity;
- // Keep the racket at contact briefly while a late human input can still reach the ball. After that,
- // with no swing, the stroke plays on through as a miss instead of freezing at contact.
- if(incoming&&p===striker()&&untilContact<0)untilContact=-untilContact<=lateHold?0:untilContact+lateHold;
  const volleyPlan=plan?.mode==='volley';
  const strokeSide=volleyPlan?((plan.pt.x-p.target.x)*rside(p)>=0?'forehand':'backhand'):(plan?.stroke==='backhand'?'backhand':'forehand');
- const wide=!volleyPlan&&!!plan?.wide&&(plan.pt.x-p.pos.x)*rside(p)*(strokeSide==='backhand'?-1:1)>regularGroundstrokeReach;
- const nextSwing=swingClip(strokeSide,wide);
+ let wide=!volleyPlan&&!!plan?.wide&&(plan.pt.x-p.pos.x)*rside(p)*(strokeSide==='backhand'?-1:1)>regularGroundstrokeReach;
+ // Once a lunge is chosen near the ball it stays chosen: dropping to the regular stroke at the last moment misses the strings.
+ if(p.wideLock===plan)wide=true;else if(wide&&plan&&plan.arrival-S.time<.3)p.wideLock=plan;
+ // A ball well out of reach gets a plain swing, not a lunge started from a sliding pose.
+ const outOfReach=!!plan&&Math.abs(plan.pt.x-p.pos.x)>3;
+ if(outOfReach)wide=false;
+ const nextSwing=swingClip(strokeSide,wide,volleyPlan);
  // The other side swings on its own timing. Our players wait turned and ready until you swing: a swing
  // pressed early (or a camera wind-up) starts the forward swing at once (up to 0.3 s ahead, so it never crawls), arriving at contact with the ball.
  const held=[S.pendingHit,S.windup].find(h=>h&&h.plan===plan);
- const intoLead=p.team!==0?swingBlendIn:held?clamp(held.lead-swingContact[nextSwing],.06,.3):-Infinity;
+ // The swing clip starts at its first frame exactly so its contact frame meets the ball: the other side
+ // always, ours once you have swung.
+ const swingStarts=!outOfReach&&(p.team!==0||!!held);
  // A quick return can arrive while the last swing is still recovering.
- if(sw?.impact&&!sw.serviceMotion&&incoming&&untilContact<prepWindow&&sw.t>.3){p.swing=null;sw=null}
+  // Only a ball that must be hit before the last swing ends cuts that swing short.
+ if(sw?.impact&&!sw.serviceMotion&&incoming&&untilContact<=swingContact[nextSwing]+.02){p.swing=null;sw=null}
  if(sw){
   // Keep the clip the player was already swinging into (a lunge stays a lunge).
   const into=m.lastInto,family=sw.type==='backhand'?'backhand':'forehand';
-  const name=sw.clip ||= (sw.type!=='serve'&&into&&S.time-into.at<.2&&into.name.startsWith(family)?into.name:swingClip(sw.type,sw.wide));
+  const name=sw.clip ||= (sw.type!=='serve'&&into&&S.time-into.at<.2&&into.name.includes(family)?into.name:swingClip(sw.type,sw.wide,sw.volley));
+ }
+ if(sw){
+  const name=sw.clip;
   // Through contact and on into the follow-through the clip runs at its own speed, as in Blender.
   // Swung before the ball arrives: carry on from where the forward swing had reached, never back to the start.
   const time=sw.impact?swingContact[name]+sw.t
    :incoming&&swingContact[name]?Math.max(sw.t,swingInto(name,untilContact)):sw.t;
   sw.t+=dt;
-  // A volley is a short punch: past 0.22 s it eases back to ready instead of the full follow-through.
-  // The forehand hands over to the base pose at its high finish; the clip keeps moving while it fades out.
-  const end=swingFinish[name]??m.actions[name].getClip().duration;
-  if(time<end&&!(sw.volley&&sw.t>.22)){
+  const end=clipLength(m,name);
+  if(time<end){
    holdClip(m,sw,name,time,.06);
-   m.mixer.update(dt);
+   mixUpdate(m,dt);
    if(sw.impact)assist=[sw.impact,Math.max(1e-4,time-swingContact[name])];
    // Swung a moment early: keep aiming at the planned contact until the ball is struck.
    else if(incoming&&plan?.pt)assist=[plan.pt,-Math.max(0,untilContact)];
    if(assist)meetBall(m,...assist);
    return;
   }
-  if((!sw.serviceMotion||sw.t>=1.07)&&(!sw.volley||sw.t>=.88)&&(!sw.wide||sw.t>=1.12)){p.swing=null;sw=null}
+  // Then turn back to the net through the low ready pose: blending straight into the steps would spin the chest the long way, past the camera.
+  if(sw.serviceMotion&&sw.impact&&sw.t<serveLand+.3){playBase(m,'serveRecover','ready_stance_low',{loop:true,fade:.15,force:true});mixUpdate(m,dt);return}
+  p.swing=null;sw=null;
  }
  // Past a swing's last frame, the base pose below takes over.
  const camReady=p===(S.state==='rally'?striker():you)&&settings.mode==='cam'&&p.ready;
- const pointAge=S.time-(S.pointAt??-Infinity);
- const celebrating=S.state==='between'&&S.pointWinner===p.team&&pointAge>=0&&pointAge<1.2&&!Replay.on;
- // Waiting for the point: the file's own waiting clips. The server holds the racket across the body (ready_stance), as in the original; the others crouch ready.
- if(p.human&&S.state==='serveReady')playBase(m,'serveWait','ready_stance',{loop:true,fade:.2,rate:.6});
+ // Waiting for the point, and after it ends (no celebration): every player uses the server's waiting pose,
+ // ready_stance with the racket head tilted up on the off side, as in the original.
+ let waitPose=false;
+ if(p.human&&S.state==='serveReady'){playBase(m,'serveWait','ready_stance',{loop:true,fade:.2});waitPose=true}
  else if(p.human&&S.state==='toss'){
   const launch=p.serveLaunch;
   if(launch){
-   // Swing on from wherever the load had reached, arriving at contact as the ball is struck.
-   const from=launch.from ??= (m.animationKey==='serveLoad'?m.action.time:0);
-   holdClip(m,'serveSwing','serve_swing_overhead',lerp(from,swingContact.serve_swing_overhead,clamp(launch.age/serveLead,0,1)),0);
+   playTennis(m,'serveSwing','serve_swing_overhead',{fade:.06});
    assist=[ball.pos,launch.age-serveLead];
   }
-  else{
-   // Seconds since the toss left the hand, read from the ball so it matches the flight.
-   const rise=clamp((tossSpeed-ball.vel.y)/tossSpeed,0,1);
-   const since=rise<1?rise*tossRiseTime:tossRiseTime+Math.sqrt(Math.max(0,2*(S.apex-ball.pos.y)/tossGravity));
-   if(since<tossLoadAt)holdClip(m,'toss','serve_ball_toss',since/tossRiseTime*m.actions.serve_ball_toss.getClip().duration,0);
-   else{
-    // Start loading the racket behind the head while the ball still rises, so the player never freezes
-    // as the ball hangs at the top. The trophy pose is reached just after the apex.
-    const load=clamp((since-tossLoadAt)/tossLoadTime,0,1);
-    holdClip(m,'serveLoad','serve_swing_overhead',(swingContact.serve_swing_overhead-serveLead)*ease(load),.12);
-   }
-  }
+  else playTennis(m,'toss','serve_ball_toss',{fade:.1});
  }
- else if(incoming&&plan.mode!=='leave'&&untilContact<swingContact[nextSwing]+intoLead&&swingInto(nextSwing,untilContact)<swingEnd(m,nextSwing)){
-  // Blend from the turned-ready pose onto the clip's first frame, then let it run at its own speed into contact.
-  holdClip(m,'into'+nextSwing,nextSwing,swingInto(nextSwing,untilContact),intoLead);
+ else if(incoming&&swingStarts&&plan.mode!=='leave'&&untilContact<=Math.max(swingContact[nextSwing],.05)&&swingInto(nextSwing,untilContact)<clipLength(m,nextSwing)){
+  // The swing clip runs at its own speed from its first frame, timed so its contact frame meets the ball.
+  holdClip(m,'into'+nextSwing,nextSwing,swingInto(nextSwing,untilContact),.05); // fully blended in by the contact frame
   m.lastInto={name:nextSwing,at:S.time};
   if(untilContact>=0)assist=[plan.pt,-untilContact]; // a missed ball is never drawn onto the strings
  }
- else if(celebrating&&pointAge<celebrateJump)holdClip(m,'jump','celebrate_jump',pointAge,.15);
- else if(celebrating)holdClip(m,'clap','celebrate_clap',pointAge-celebrateJump,.12);
- else if(p.speed){
+ else if(p.speed&&p.travelSpeed>.7&&!(incoming&&untilContact<prepWindow&&(p.travelSpeed<1.4||untilContact<.3&&p.travelSpeed<2))){
   // In-place side steps. There is no forward-run clip, so the side step covers every direction.
   const left=(Math.abs(p.moveX)>1e-3?Math.sign(p.moveX):1)*-side(p.team)*p.hand>0;
-  const name='shuffle_'+(left?'left':'right')+(incoming&&untilContact<1.2?'_side_on':'_facing_front')+(p.role==='front'?'_low':'');
-  playBase(m,name,name,{loop:true,fade:.15});
-  // One 0.625 s cycle is two steps of about a metre each. The steps keep pace with the ground covered,
-  // up to the clip's own speed from Blender (3.2 m/s); never faster, so the feet never look busy.
-  if(m.animationKey===name)m.action.timeScale=clamp(p.travelSpeed/3.2,.2,1);
+  // Running to the ball: the legs keep stepping while the racket is taken back on the stroke side, as in the original.
+  const takeBack=incoming&&untilContact<prepWindow&&plan.mode!=='leave'&&!volleyPlan;
+  // Otherwise back-court players keep the racket up in front (ready_carry's arms) while their legs step.
+  const carry=!takeBack&&p.role!=='front';
+  const name='shuffle_'+(left?'left':'right')+(incoming&&untilContact<1.2?'_side_on':'_facing_front')+(p.role==='front'?'_low':'')+(takeBack||carry?'_legs':'');
+  if(takeBack)m.upperWant='ready_turned_'+strokeSide+'_upper';
+  else if(carry)m.upperWant='ready_carry_upper';
+  // A real run breaks the short hold at once, so the feet never slide in a standing pose.
+  playBase(m,name,name,{loop:true,fade:.15,force:p.travelSpeed>1.5});
  }
- else if(incoming&&untilContact<prepWindow)playBase(m,'prep'+strokeSide,'ready_turned_'+strokeSide,{loop:true,fade:.1});
+ else if(incoming&&untilContact<prepWindow)playBase(m,volleyPlan?'prepVolley':'prep'+strokeSide,volleyPlan?'ready_stance_low':'ready_turned_'+strokeSide,{loop:true,fade:.1});
  else if(camReady==='forehand'||camReady==='backhand')playTennis(m,'cam'+camReady,'ready_turned_'+camReady,{loop:true,fade:.08});
  else if(camReady)playTennis(m,'camReady','ready_stance',{loop:true,fade:.1});
  else if(S.state==='rally'){
-  // Knees bent and racket in front, with the rock slowed to a gentle weight shift.
-  playBase(m,'rallyReady','ready_stance_low',{loop:true,fade:.2,rate:.4});
+  // Back-court players carry the racket up in front between shots; net players crouch low.
+  playBase(m,'rallyReady',p.role==='front'?'ready_stance_low':'ready_carry',{loop:true,fade:.2});
  }
  // The unknown opponents stand upright with the knees bent wide, like the original's silhouettes.
- else if((S.state==='lineup'||S.state==='menu')&&p.team===1&&(S.state==='menu'||S.time<1.73))playBase(m,'mystery','ready_stance',{loop:true,fade:.2,rate:.4});
+ else if((S.state==='lineup'||S.state==='menu')&&p.team===1&&(S.state==='menu'||S.time<1.73))playBase(m,'mystery','ready_stance',{loop:true,fade:.2});
  // Named players wait with the reference file's own standing clip.
  else if(S.state==='lineup'||S.state==='menu')playBase(m,'idle','idle_stand',{loop:true,fade:.2});
- else if(S.state==='serveReady')playBase(m,'wait',p.role==='front'?'ready_stance_low':'ready_stance',{loop:true,fade:.2,rate:.6});
+ else if(S.state==='serveReady'||S.state==='toss'||S.state==='between'){playBase(m,'wait','ready_stance',{loop:true,fade:.2});waitPose=true}
  else playBase(m,'between','idle_stand',{loop:true,fade:.25});
- m.mixer.update(dt);
+ mixUpdate(m,dt);
+ // Waiting players hold the racket head up at about 45 degrees on the off side, as in the original; it eases away when they move or the server tosses.
+ m.serveTilt=lerp(m.serveTilt||0,waitPose?1:0,1-Math.exp(-dt/.06));
+ if(m.serveTilt>.01)m.handBone.quaternion.multiply(new THREE.Quaternion().slerp(serveTiltTurn,m.serveTilt));
  if(assist)meetBall(m,...assist);
 }
 const miiTpl={},tennisTpl={}; // loaded GLB scenes, filled in by loadMii()/loadTennis()
@@ -986,10 +1037,10 @@ function positionMatt(atNet,selected=false){
   const name=settings.theme==='mii'?'Matt':'your monkey';
   button.setAttribute('aria-label','Place '+name+(i?' at the net':' at the baseline'));
   button.title=rosterName(players[i])+(i?' at the net':' at the baseline, serving');
-  $('positionsInstruction').textContent='Choose '+(settings.theme==='mii'?'Matt’s':'your monkey’s')+' starting position, then press Start.';
+  $('positionsInstruction').textContent='Choose positions and press Start.';
  }
 }
-function homeOf(p,bx=0){const s=side(p.team);return p.role==='back'?{x:bx*.35,z:s*12}:{x:-s*1.9+bx*.47,z:s*4.6}}
+function homeOf(p,bx=0){const s=side(p.team);return p.role==='back'?{x:bx*.35,z:s*12}:{x:-s*1.0+bx*.6,z:s*4.6}}
 function place(p,x,z){p.moveX=p.moveZ=p.travelSpeed=0;if(p.mesh.gait)p.mesh.gait=null;p.pos.set(x,0,z);p.target={x,z}}
 players.forEach(p=>{const h=homeOf(p);place(p,h.x,h.z)});
 
@@ -1036,7 +1087,7 @@ function loadTennis(){
   })),
   // Players rebound onto the tennis skeleton, with its clips (blender/mii/players/rebind_players.py).
   Promise.all(players.map(async player=>{
-   const asset=await loader.loadAsync('models/mii/players-skeleton/'+player.name+'.glb?v=rebind1');
+   const asset=await loader.loadAsync('models/mii/players-skeleton/'+player.name+'.glb?v=steps3');
    // The canvas displays linear values directly. Preserve the authored portrait colours.
    asset.scene.traverse(part=>{
     if(part.isMesh&&part.material.map){
@@ -1760,7 +1811,7 @@ const Q=[];const later=(s,fn)=>Q.push({at:S.time+s,fn});
 const gameOver=()=>{const[a,b]=S.pts;return(a>=4&&a-b>=2)||(b>=4&&b-a>=2)};
 
 function setupServe(){
- S.pointWinner=null;S.followingServe=false;serviceTilt=0;
+ S.pointWinner=null;S.outCall=false;S.followingServe=false;serviceTilt=0;
  players.forEach(p=>{p.swing=null;p.mesh.tracking=null;p.mesh.racketCarry=p.mesh.visibleGrip=p.mesh.groundBlend=p.mesh.volleyRelease=null;p.serveLanding=null;p.serveLaunch=null;p.tossT=0});Replay.clear(); // fresh recording for each point
  S.readySince=S.time;S.state='serveReady';S.plan=null;S.side=(S.pts[0]+S.pts[1])%2===0?'deuce':'ad';
  const d=S.side==='deuce'?1:-1;
@@ -1771,7 +1822,7 @@ function setupServe(){
  ball.live=false;historyCount=0;ball.held=true;ball.serve=false;ball.serviceFlight=false;ball.rallyFlight=false;ball.shape='drive';ball.spinning=false;ball.vel.set(0,0,0);
  setHint(S.faults?'Second serve. Raise your racket hand to toss':(settings.mode==='cam'?'Raise your racket hand above your head to toss':'Press Space to toss, Space again to serve'));
 }
-function toss(){if(S.state!=='serveReady'||S.paused)return;S.state='toss';S.tossAt=performance.now();ball.held=false;const r=rside(you);
+function toss(){if(S.state!=='serveReady'||S.paused)return;S.state='toss';S.tossAt=performance.now();S.tossTime=S.time;ball.held=false;const r=rside(you);
  ball.pos.set(you.pos.x+r*.21,1.12,you.pos.z-.66);ball.vel.set(0,tossSpeed,0);S.apex=1.12+tossHeight; // apex 2.45 m: the overhead clip's strings reach about 2.2 m
  you.tossT=tossRiseTime;sfx.toss();
  setHint(settings.mode==='cam'?'Swing down as the ball peaks':'')}
@@ -1779,12 +1830,12 @@ function toss(){if(S.state!=='serveReady'||S.paused)return;S.state='toss';S.toss
 // Court-line and shadow measurements from the normal-speed rally at 2:14–2:16.
 // Real speed: the reference rally goes baseline to baseline in about 0.8-1.1 s hit to hit. A 1.29x
 // slow-down here had stretched that to about 1.4 s with a floaty, low-gravity arc.
-const rallyDrag=.033, rallyPace=1, rallyGravity=15/rallyPace**2;
+const rallyDrag=.033, rallyPace=1.25, rallyGravity=15/rallyPace**2; // 1.25: rally balls travel about 20 m/s and are hit about 0.5 s after the bounce, as in the original
 function rallyFlightTime(from,target,power=1.4,pace=1){
  const distance=Math.hypot(target.x-from.x,target.z-from.z);
  // The filmed baseline return covers ~20.7 m before bouncing at ~0.73 s.
  // Invert drag here too: a deeper target should carry farther, not launch much faster.
- const launchSpeed=35.2*(1+.035*(power-1.4));
+ const launchSpeed=37*(1+.035*(power-1.4));
  return Math.max(.60,Math.expm1(rallyDrag*distance)/(rallyDrag*launchSpeed)*pace);
 }
 // Integrate horizontal quadratic drag exactly. Prediction and play use the same flight.
@@ -1796,8 +1847,11 @@ function advanceFlight(pos,vel,dt,rally,gravity){
  vel.x/=1+q;vel.z/=1+q;vel.y-=gravity*dt;
 }
 function rebound(velocity,rally,shape){
- const retention=shape==='slice'?.84:rally?.91:.8;
- velocity.x*=retention;velocity.z*=retention;velocity.y*=shape==='slice'?-.49:rally?-.74:-.7;
+ // Rally balls keep most of their forward speed through the bounce (about 80%, measured on the original)
+ // and kick up steeply, rising about 1 m.
+ const retention=shape==='slice'?.84:rally?.8:.8;
+ velocity.x*=retention;velocity.z*=retention;
+ velocity.y=shape==='slice'?Math.max(-.49*velocity.y,3.4):rally?Math.max(-.65*velocity.y,4.1):-.7*velocity.y; // at least 4.1 m/s up: the ball rises about 1 m and is back at waist height about 0.6 s after the bounce
 }
 // Stop at first ground contact so scoring and the rebound use the same location.
 function groundContactTime(pos,vel,dt,gravity){
@@ -1807,17 +1861,19 @@ function groundContactTime(pos,vel,dt,gravity){
  const time=vel.y>=0?(vel.y+speedAtImpact)/gravity:2*height/(speedAtImpact-vel.y);
  return Math.min(dt,time);
 }
-function simulate(){const p=ball.pos.clone(),v=ball.vel.clone(),out=[];let b=0;
- const rally=ball.rallyFlight,g=rally?rallyGravity:G;
+function simulate(){const p=ball.pos.clone(),v=ball.vel.clone(),out=[];let b=ball.bounces;const b0=b;
+ const rally=ball.rallyFlight;
  for(let i=0;i<600;i++){
+  // The same gravity step() uses: a fast serve dips steeply until its bounce.
+  const g=rally?rallyGravity:ball.fastServe&&b===0?fastServeGravity:G;
   const impact=groundContactTime(p,v,DT,g);
   advanceFlight(p,v,impact??DT,rally,g);
   let landing;
   if(impact!==null){
-   p.y=BR;landing={x:p.x,z:p.z};rebound(v,rally,ball.shape);b++;
-   advanceFlight(p,v,DT-impact,rally,g);
+   p.y=BR;landing={x:p.x,z:p.z};if(ball.fastServe&&b===0)fastServeKick(v);rebound(v,rally,ball.shape);b++;
+   advanceFlight(p,v,DT-impact,rally,g===fastServeGravity?G:g);
   }
-  out.push({x:p.x,y:p.y,z:p.z,vy:v.y,b,landing});if(b>=2)break
+  out.push({x:p.x,y:p.y,z:p.z,vy:v.y,b:b-b0,landing});if(b-b0>=2)break
  }return out}
 function touchesCourtArea(p,x0,x1,z0,z1){
  const dx=Math.max(x0-p.x,0,p.x-x1),dz=Math.max(z0-p.z,0,p.z-z1);
@@ -1836,7 +1892,7 @@ function shoot(p,tg,t,o={}){
  const volley=p.role==='front'&&S.plan?.hitter===p&&S.plan.mode==='volley'&&ball.bounces===0&&!o.serve;
  const f=ball.pos,v=new THREE.Vector3();
  const dx=tg.x-f.x,dz=tg.z-f.z,d=Math.hypot(dx,dz);
- const rally=!o.serve,g=rally?rallyGravity:G;
+ const rally=!o.serve,g=rally?rallyGravity:o.fast?fastServeGravity:G;
  if(rally)t*=rallyPace;
  const dragDistance=rallyDrag*d;
  // Invert the same flight equation used by step() to land at the aimed point.
@@ -1850,7 +1906,8 @@ function shoot(p,tg,t,o={}){
   }
   break;
  }
- historyCount=0;ball.fastServe=!!o.fast;ball.serviceFlight=!!o.serve;ball.rallyFlight=rally;ball.shape=o.shape||'drive';
+ historyCount=0;ball.fastServe=!!o.fast;ball.ace=!!o.fast&&Math.random()<.3; // some fast serves beat the computer, as in the original
+ ball.serviceFlight=!!o.serve;ball.rallyFlight=rally;ball.shape=o.shape||'drive';
  // The seam is visible in the footage, but its RPM cannot be resolved.
  // Use a readable topspin about the cross-flight axis, recorded by instant replay.
  ball.spinAxis.set(v.z,0,-v.x).normalize();
@@ -1880,17 +1937,19 @@ function shoot(p,tg,t,o={}){
 // CPU levels. Only your opponents (team 1) use the chosen level; your partner Pip always plays Normal.
 // err: chance a shot is aimed out. speed: running speed. volley: chance the front CPU volleys. leave: chance a CPU lets an out ball go.
 // aimX: widest aim from the centre line. deep: depth range. pace: multiplies flight time (higher = slower ball).
-const DIFF={easy:{err:.2,speed:5.6,volley:.45,leave:.75,aimX:3.2,deep:[6.5,9.5],pace:1.07},
- normal:{err:.08,speed:6.6,volley:.7,leave:.92,aimX:4.4,deep:[7.5,10.8],pace:1},
- hard:{err:.03,speed:7.6,volley:.85,leave:.98,aimX:5.2,deep:[8.5,11.4],pace:.97}};
+const DIFF={easy:{err:.2,speed:5.6,volley:.3,leave:.75,aimX:3.2,deep:[6.5,9.5],pace:1.07},
+ normal:{err:.08,speed:6.6,volley:.4,leave:.92,aimX:4.4,deep:[7.5,10.8],pace:1},
+ hard:{err:.03,speed:7.6,volley:.65,leave:.98,aimX:5.2,deep:[8.5,11.4],pace:.97}};
 const lvl=p=>p.team===1?(DIFF[settings.diff]||DIFF.normal):DIFF.normal;
 // Lateral string-bed reach, measured from the player's court position.
 const regularGroundstrokeReach=1.10;
+// The same speed and early arrival the step movement uses, so a planned shot is one the player can really get to.
+const receiveSpeed=p=>Math.min(4.6,p===rallyPlayer()?8:lvl(p).speed),receiveTime=seconds=>Math.max(0,seconds-.3);
 function needsWideStroke(p,pt,target,seconds,direction){
  const dx=target.x-p.pos.x,dz=target.z-p.pos.z;
  const distance=Math.hypot(dx,dz);
  // Leave time to plant. A diagonal approach spends part of its travel on depth.
- const available=Math.max(0,seconds-.12)*Math.min(4.8,p===rallyPlayer()?8:lvl(p).speed);
+ const available=receiveTime(seconds)*receiveSpeed(p);
  const fraction=distance?Math.min(1,available/distance):1;
  const setX=p.pos.x+dx*fraction;
  return (pt.x-setX)*direction>regularGroundstrokeReach;
@@ -1898,38 +1957,51 @@ function needsWideStroke(p,pt,target,seconds,direction){
 // Net partners cover their half laterally through the serve and its first return.
 function serviceCover(p,landingX,receivingServe=false){
  const half=(S.side==='deuce'?1:-1)*(p.team===0?-1:1);
- return {x:half*(receivingServe?.75:2.75+.12*Math.abs(landingX)),z:side(p.team)*(p.team===0?2.30:2.90)};
+ return {x:half*(receivingServe?.75:1.8+.12*Math.abs(landingX)),z:side(p.team)*(p.team===0?2.30:2.90)};
 }
+// Where the incoming ball passes the net player's depth: the net player lines up with it, as in the original.
+function netCrossX(sim,s,f){const q=sim.find(q=>q.b===0&&q.z*s>=Math.abs(f.pos.z));return q?q.x:clamp(ball.pos.x,-HW,HW)}
 function planReceive(returningServe){
  const team=1-ball.lastTeam,s=side(team),sim=simulate(),f=front(team),b=back(team);S.plan=null;
  const bi=sim.findIndex(q=>q.b===1),bounce=bi>=0?sim[bi].landing:null;
  // Both doubles partners read the incoming shot. The chosen hitter gets an intercept below.
  const landingX=clamp(bounce?.x??ball.pos.x,-HW,HW);
- f.target=ball.serve||returningServe?serviceCover(f,landingX,ball.serve):{x:clamp(landingX*.78-s*1.4,-4.4,4.4),z:s*(3.5+.16*Math.abs(landingX-f.pos.x))};
+ f.target=ball.serve||returningServe?serviceCover(f,landingX,ball.serve):{x:clamp(netCrossX(sim,s,f)*.8,-4.4,4.4),z:s*(3.5+.16*Math.abs(landingX-f.pos.x))};
  b.target={x:landingX*.75,z:s*(HL+.45)};
  const out=!bounce||bounce.z*s<0||(ball.serve?!inBox(bounce,ball.box):!inCourt(bounce));
- if(!ball.serve){const c=sim.find(q=>q.b===0&&q.z*s>=4.3);
+ if(!ball.serve){
   const chance=team===0?.45:lvl(f).volley;
-  // Volley on the side the ball is actually coming to, and only if the net player can get set in time.
-  const vStroke=c&&(c.x-f.pos.x)*rside(f)>=-.2?'forehand':'backhand',vReach=c&&strikeReach(c,vStroke);
-  const vTarget=c&&{x:clamp(c.x-rside(f)*vReach[0],-6,6),z:c.z+side(f.team)*vReach[1]};
-  const vSeconds=c&&(sim.indexOf(c)+1)*DT;
-  const vReady=c&&Math.hypot(vTarget.x-f.pos.x,vTarget.z-f.pos.z)<=Math.max(0,vSeconds-.12)*Math.min(4.8,lvl(f).speed);
-  // The volley clips meet the ball at about 0.9 m; above about 1.2 m the strings pass under it.
-  if(c&&vReady&&c.y>.6&&c.y<1.2&&Math.abs(c.x-f.pos.x)<2.8&&Math.random()<chance&&!(out&&Math.random()<.75)){
-   S.plan={hitter:f,mode:'volley',pt:c,stroke:vStroke,arrival:S.time+vSeconds};f.target=vTarget;return}}
+  // Search the ball's whole path before the bounce, from the net back to the service line, for the first
+  // point the net player can get set for. Volley on the side the ball is actually coming to.
+  const volleyAt=q=>{
+   const vStroke=(q.x-f.pos.x)*rside(f)>=-.2?'forehand':'backhand',vReach=strikeReach(q,vStroke);
+   const vTarget={x:clamp(q.x-rside(f)*vReach[0],-6,6),z:q.z+side(f.team)*vReach[1]};
+   const vSeconds=(sim.indexOf(q)+1)*DT;
+   const ready=Math.hypot(vTarget.x-f.pos.x,vTarget.z-f.pos.z)<=receiveTime(vSeconds)*receiveSpeed(f);
+   return ready&&{q,vStroke,vTarget,vSeconds};
+  };
+  // The volley clips meet the ball at about 0.9 m: take the reachable point nearest that height.
+  const v=sim.filter(q=>q.b===0&&q.z*s>=2.6&&q.z*s<=6.4&&q.y>.6&&q.y<1.2).map(volleyAt).filter(Boolean)
+   .reduce((a,c)=>!a||Math.abs(c.q.y-.9)<Math.abs(a.q.y-.9)?c:a,null);
+  if(v&&Math.random()<chance&&!(out&&Math.random()<.75)){
+   S.plan={hitter:f,mode:'volley',pt:v.q,stroke:v.vStroke,arrival:S.time+v.vSeconds};f.target=v.vTarget;return}}
  let pt=null;
  if(bounce&&bounce.z*s>0){const after=sim.slice(bi+1);
   let ai=after.findIndex(q=>q.vy<=0);pt=ai>=0?after[ai]:after[after.length-1];
   // Let a high bounce drop to where the clip's strings meet it (waist height), for a level groundstroke.
   const fore=(pt.x-b.pos.x)*rside(b)>-.4,height=fore?strikeHeight.forehand:strikeHeight.backhand;
   if(ai>=0&&pt.y>height){const k=after.findIndex((q,i)=>i>ai&&q.y<=height);if(k>=0)pt=after[k]}
-  const deepMax=Math.min(HL+3.5,Math.max(12.6,bounce.z*s+3)); // deep balls: step back so contact is ~3 m after the bounce (max 3.5 m behind the baseline); medium balls unchanged
+  // A low bounce (top below the strings' height): let it start dropping, so it is never struck just off the ground.
+  else if(ai>=0){const k=after.findIndex((q,i)=>i>ai&&q.y<=Math.max(.42,pt.y-.15));if(k>=0)pt=after[k]}
+  const deepMax=Math.min(HL+2.5,Math.max(12.6,bounce.z*s+6)); // deep balls: step back so contact is ~3 m after the bounce (max 3.5 m behind the baseline); medium balls unchanged
   if(pt&&pt.z*s>deepMax){
    // Too deep to let it drop: take it nearer the bounce, at the point closest to the strings' height.
    // Never just at the depth limit: that can be on the low rise, half a metre under the racket.
    const reachable=after.filter(q=>q.b===1&&q.z*s<=Math.min(deepMax+1.2,HL+4));
-   if(reachable.length)pt=reachable.reduce((a,q)=>Math.abs(q.y-height)<Math.abs(a.y-height)-.02?q:a)}}
+   // Prefer the ball on its way down (after the top of the bounce), as in the original; only take it rising if the top is out of reach.
+   const falling=reachable.filter(q=>q.vy<=0);
+   if(falling.length)pt=falling.reduce((a,q)=>Math.abs(q.y-height)<Math.abs(a.y-height)-.02?q:a);
+   else if(reachable.length){const last=reachable[reachable.length-1];pt=last.y<2.2?last:reachable.reduce((a,q)=>Math.abs(q.y-height)<Math.abs(a.y-height)-.02?q:a)}}}
  if(!pt)pt=bi>=0?sim[bi]:sim[sim.length-1];
  let mode=out&&b.team!==0&&Math.random()<lvl(b).leave?'leave':'ground';
  const r=rside(b),rel=(pt.x-b.pos.x)*r,stroke=rel>-.4?'forehand':'backhand';
@@ -1957,7 +2029,7 @@ function aiHit(h,mode){
  const s=side(h.team),L=lvl(h),netPlayer=front(1-h.team);
  const exposed=Math.abs(netPlayer.pos.x-ball.pos.x)<3.0;
  const draw=Math.random();
- const shape=mode==='ground'&&draw<(exposed?.24:.09)?'lob':draw>.80?'slice':'drive';
+ const shape=mode==='ground'&&draw<(exposed?.12:.07)?'lob':draw>.80?'slice':'drive';
  let tx=rand(-L.aimX,L.aimX),tz=-s*(mode==='volley'?rand(5.5,9.5):rand(L.deep[0],L.deep[1]));
  // On a first return, use the open doubles lane away from the opposing net player.
  if(ball.serviceFlight&&shape==='drive'){
@@ -2020,11 +2092,12 @@ function humanHit(g){
  };
  if(!ball.live||ball.lastTeam===0||!pl||pl.hitter!==striker())return miss('');
  if(ball.serve&&ball.bounces===0)return miss('Too early');
- const dz=b.z-you.pos.z;
- if(dz<-2.4)return miss(dz>-8?'Too early':'');
+ const dz=b.z-you.pos.z,until=pl.arrival-S.time,keyed=g.src!=='cam'&&planned;
+ // Keys and buttons are judged on time (a fast volley covers 2.5 m in 0.1 s); the camera on distance.
+ if(keyed?until>.4:dz<-2.4)return miss(keyed||dz>-8?'Too early':'');
  if(dz>.9)return miss('Too late');
- if(Math.abs(b.x-you.pos.x)>2.1||b.y>2.9)return miss('Missed');
- const e=clamp((dz+.5)/1.2,-1.2,1);
+ if(!keyed&&(Math.abs(b.x-you.pos.x)>2.1||b.y>2.9))return miss('Missed');
+ const e=keyed?clamp((.15-until)/.22,-1.2,1):clamp((dz+.5)/1.2,-1.2,1);
  feedback(Math.abs(e)<.25?'Perfect!':e<-.6?'Early':e>.6?'Late':'');
  // An early press is a swing already on its way: the aim and timing are set now, but the racket meets
  // the ball where the clip's strings are, as the CPU players do, so the ball is seen on the strings.
@@ -2065,7 +2138,7 @@ function fault(){ball.live=false;S.faults++;S.plan=null;
 function pointWon(t,reason){
  S.pointWinner=t;sfx.pointNotes();
  ball.live=false;S.pointAt=S.time;S.pointPos=ball.pos.clone();S.state='between';S.plan=null;S.pts[t]++;S.faults=0;
- bigMsg(reason);sfx.crowd(t===0?1:.5);cheerAmt=t===0?1:.45;updateScore();
+ if(reason)bigMsg(reason);sfx.crowd(t===0?1:.5);cheerAmt=t===0?1:.45;updateScore();
  const call=callText();$('call').textContent=call;
  later(1.1,()=>speak(call));
  later(1.2,()=>Replay.play(gameOver()?endGame:setupServe)); // instant replay, then the next serve (or the result)
@@ -2083,8 +2156,8 @@ function onBounce(){
   return;
  }
  if(sd===ball.lastTeam)return pointWon(1-ball.lastTeam,'Net');
- if(ball.bounces===1){if(!inCourt(ball.pos))pointWon(sd,'Out!');return}
- pointWon(ball.lastTeam,ball.lastTeam===0?'Winner!':'Point Rook & Tess');
+ if(ball.bounces===1){if(!inCourt(ball.pos)){S.outCall=true;pointWon(sd,'Out!')}return}
+ pointWon(ball.lastTeam,''); // a clean winner gets no banner in the original, just the notes and clouds
 }
 
 /* ---------- simulation step ---------- */
@@ -2092,12 +2165,8 @@ function step(dt){
  S.time=S.choosingPositions?Math.min(1.60,S.time+dt):S.time+dt;
  for(let i=Q.length-1;i>=0;i--)if(S.time>=Q[i].at){const f=Q[i].fn;Q.splice(i,1);f()}
  if(S.state==='serveReady'){
-  const age=S.time-S.readySince,fade=ease(clamp(age/.4,0,1));
-  players.forEach((p,i)=>{
-   const offset=(p===you?.10:.16)*Math.sin(age*(2.4+i*.13)+i*1.6)*fade;
-   const x=p.target.x+offset;
-   p.moveX=(x-p.pos.x)/dt;p.moveZ=0;p.travelSpeed=Math.abs(p.moveX);p.pos.x=x;
-  });
+  // Feet stay planted while waiting: the ready clips rock the body on their own.
+  players.forEach(p=>{p.pos.x=p.target.x;p.moveX=p.moveZ=p.travelSpeed=0});
  }
  if(ball.held){const r=rside(you);ball.pos.set(you.pos.x-r*.09,.82,you.pos.z-.22)}
  else{
@@ -2107,7 +2176,7 @@ function step(dt){
    historyHead=(historyHead+1)%ballHistory.length;
    historyCount=Math.min(historyCount+1,ballHistory.length);
   }
-  const gravity=ball.rallyFlight?rallyGravity:G;
+  const gravity=ball.rallyFlight?rallyGravity:ball.fastServe&&ball.bounces===0?fastServeGravity:G;
   const impact=ball.live?groundContactTime(ball.pos,ball.vel,dt,gravity):null;
   const oldX=ball.pos.x,oldZ=ball.pos.z;
   if(S.state==='toss'){ball.vel.y-=tossGravity*dt;ball.pos.addScaledVector(ball.vel,dt)}
@@ -2115,7 +2184,7 @@ function step(dt){
 
   if(prevZ*ball.pos.z<=0&&prevZ!==0&&Math.abs(ball.pos.x)<NET_HALF){const nh=netHeight(ball.pos.x);
    if(ball.pos.y-BR*.5<nh){ball.pos.z=Math.sign(prevZ)*.08;ball.vel.z*=-.15;ball.vel.x*=.3;ball.vel.y=Math.min(ball.vel.y,.5);sfx.net()}}
-  if((impact!==null||ball.pos.y<BR)&&ball.vel.y<0){ball.pos.y=BR;rebound(ball.vel,ball.rallyFlight,ball.shape);
+  if((impact!==null||ball.pos.y<BR)&&ball.vel.y<0){ball.pos.y=BR;if(ball.fastServe&&ball.bounces===0)fastServeKick(ball.vel);rebound(ball.vel,ball.rallyFlight,ball.shape);
    if(Math.abs(ball.vel.y)<.4){ball.vel.y=0;ball.vel.x*=.95;ball.vel.z*=.95}onBounce();
    if(impact!==null)advanceFlight(ball.pos,ball.vel,dt-impact,ball.rallyFlight,gravity);
   }
@@ -2125,19 +2194,26 @@ function step(dt){
   }
   if(S.state==='toss'&&you.serveLaunch){
    const launch=you.serveLaunch;launch.age+=dt;
-   if(launch.age+1e-8>=serveLead){you.serveLaunch=null;strikeServe(launch.power,launch.aim,launch.fast);return}
+   if(launch.age+dt/2>=serveLead){ // on the frame nearest the clip's contact frame
+   you.serveLaunch=null;strikeServe(launch.power,launch.aim,launch.fast);return}
   }
   if(S.state==='toss'&&ball.pos.y<1.0&&ball.vel.y<0){S.state='between';ball.held=true;feedback('Toss again');later(.5,setupServe)}
   const pl=S.plan;
   // A human swing pressed early strikes as the ball reaches the planned contact.
   const held=S.pendingHit;
   if(held&&(held.plan!==pl||!ball.live||ball.lastTeam===0))S.pendingHit=null;
-  else if(held&&(prevZ-pl.pt.z)*(ball.pos.z-pl.pt.z)<=0){S.pendingHit=null;humanStrike(held.g,held.e,held.need,ball.pos)}
+  else if(held&&(prevZ-pl.pt.z)*(ball.pos.z-pl.pt.z)<=0){S.pendingHit=null;const h=striker();
+   // Out of reach when the ball arrives (the player never got there): the swing goes on as a miss.
+   if(Math.hypot(ball.pos.x-h.pos.x,ball.pos.z-h.pos.z)>2||ball.pos.y>2.9){if(!h.swing){startSwing(h,held.need);sfx.whoosh()}feedback('Missed')}
+   else humanStrike(held.g,held.e,held.need,ball.pos)}
   // Only the other side's players hit on their own; ours wait for your swing.
   if(pl&&pl.hitter.team!==0&&pl.mode!=='leave'&&ball.live&&ball.lastTeam!==pl.hitter.team){
    const h=pl.hitter,hz=pl.pt.z;
    if((prevZ-hz)*(ball.pos.z-hz)<=0){const okB=pl.mode==='volley'?ball.bounces===0:ball.bounces===1;
-    if(okB&&Math.abs(ball.pos.x-h.pos.x)<1.6&&ball.pos.y<2.6&&ball.pos.y>.15)aiHit(h,pl.mode);else pl.mode='leave'}}
+    if(okB&&!(ball.ace&&ball.bounces===1)&&Math.abs(ball.pos.x-h.pos.x)<1.6&&ball.pos.y<2.6&&ball.pos.y>.15)aiHit(h,pl.mode);
+    else{pl.mode='leave';
+     // Beaten by a fast serve: the receiver still lunges at it, a beat late, as in the original.
+     if(ball.fastServe&&!h.swing&&Math.abs(ball.pos.x-h.pos.x)<3){h.swing={type:pl.stroke==='backhand'?'backhand':'forehand',t:0,wide:Math.abs(ball.pos.x-h.pos.x)>1.1};sfx.whoosh()}}}}
  }
  if(S.state==='rally'||S.state==='between')for(const p of players){
   if(p.serveLanding){
@@ -2146,11 +2222,18 @@ function step(dt){
    if(landing.t>=serveLand)p.serveLanding=null;
    continue;
   }
+  // Planted while the swing clip plays out.
+  if(p.swing?.impact&&!p.swing.serviceMotion){p.speed=p.travelSpeed=p.moveX=p.moveZ=0;continue}
+  if(S.state==='between'&&S.pointWinner===p.team&&S.time-(S.pointAt??-Infinity)<1.2){p.speed=p.travelSpeed=p.moveX=p.moveZ=0;continue}
+  // A swing that missed: the feet plant through it instead of sliding on.
+  if(p.swing&&!p.swing.impact&&!p.swing.serviceMotion&&p.swing.t<(p.swing.clip?clipLength(p.mesh,p.swing.clip):.9)&&!(S.plan?.hitter===p&&S.plan.mode!=='leave'&&Math.abs(S.plan.pt.x-p.pos.x)<=3&&S.time<S.plan.arrival+.05)){const k=Math.exp(-dt/.05);p.moveX*=k;p.moveZ*=k;p.pos.x+=p.moveX*dt;p.pos.z+=p.moveZ*dt;p.travelSpeed=Math.hypot(p.moveX,p.moveZ);p.speed=p.travelSpeed>.006?1:0;continue}
   const recovery=p.swing?.recovery;
-  if(recovery&&p.target===recovery.target&&p.swing.t<plantedAfterContact(p.swing.clip||swingClip(p.swing.type,p.swing.wide))){
+  if(recovery&&p.target===recovery.target&&p.swing.t<.38){
    // Hold position through the airborne stroke and lead-foot landing.
    p.speed=p.travelSpeed=p.moveX=p.moveZ=0;continue;
   }
+  // Serve struck: everyone else holds a beat before moving off (their pose is still the ready crouch).
+  if(ball.serviceFlight&&!p.swing&&p.team===ball.lastTeam&&S.time-(S.lastHitAt??-1)<.14){p.speed=p.travelSpeed=p.moveX=p.moveZ=0;continue}
   if(p.swing?.wide&&p.swing.t<.44){
    const t=p.swing.t;
    // Coast toward the sideline after contact, losing speed as the outside shoe plants.
@@ -2159,12 +2242,19 @@ function step(dt){
    p.speed=0;continue;
   }
   const dx=p.target.x-p.pos.x,dz=p.target.z-p.pos.z,d=Math.hypot(dx,dz);
-  const limit=p===rallyPlayer()?8:lvl(p).speed;
+  // Near the step clip's own pace (3.2 m/s), so the feet keep up with the ground.
   const receiving=S.plan?.hitter===p&&S.plan.mode!=='leave'&&Number.isFinite(S.plan.arrival);
-  const remaining=receiving?Math.max(dt,S.plan.arrival-S.time-.075):Infinity;
+  // A little faster only when chasing the ball.
+  const limit=receiving?receiveSpeed(p):Math.min(4.2,p===rallyPlayer()?8:lvl(p).speed);
+  // A few centimetres off position is not worth a step: stay put.
+  if(!receiving&&d<.25&&Math.hypot(p.moveX||0,p.moveZ||0)<1.2){p.moveX=p.moveZ=p.travelSpeed=p.speed=0;continue}
+  // Get there a moment before the ball, as in the original, so the feet are set and the racket is back at contact.
+  const remaining=receiving?Math.max(.12,S.plan.arrival-S.time-.3):Infinity;
+  // In the last moment before the ball (and after a miss) the feet plant: brake hard instead of sliding into it.
+  if(receiving&&S.time>S.plan.arrival-.15&&Math.hypot(p.target.x-p.pos.x,p.target.z-p.pos.z)<1){const k=Math.exp(-dt/.06);p.moveX*=k;p.moveZ*=k;p.pos.x+=p.moveX*dt;p.pos.z+=p.moveZ*dt;p.travelSpeed=Math.hypot(p.moveX,p.moveZ);p.speed=p.travelSpeed>.006?1:0;continue}
   const required=receiving?d/remaining:0;
   const coveringServe=p.human&&ball.serviceFlight&&p.team===ball.lastTeam;
-  const cruise=receiving?Math.min(limit,Math.max(2.2,required*1.12)):Math.min(limit,coveringServe?2.62:3.6);
+  const cruise=receiving?Math.min(limit,Math.max(2.2,required*1.15)):Math.min(limit,coveringServe?2.62:3.6);
   // Limit the change in the whole velocity vector when the next intercept
   // moves across the court. Ease into the last part of the approach.
   const desired=Math.min(cruise,Math.sqrt(2*15*d),12*d);
@@ -2256,9 +2346,34 @@ const playerReactions=players.map(()=>({
  notes:[pointSprite(noteImage,.023),pointSprite(noteImage,.023)],
  anger:pointSprite(angerStrip,.027)
 }));
+// "Out" call: bold salmon letters with a thick white outline and a small red triangle pointing down at the bounce spot.
+const outMarkerImage=(()=>{
+ const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');
+ g.lineJoin='round';g.textAlign='center';g.textBaseline='middle';
+ g.font='900 120px "Arial Rounded MT Bold","Hiragino Maru Gothic ProN","Nunito",Arial,sans-serif';
+ g.lineWidth=30;g.strokeStyle='#fff';g.strokeText('Out',128,92);
+ g.fillStyle='#f0605a';g.fillText('Out',128,92);
+ g.beginPath();g.moveTo(88,170);g.lineTo(168,170);g.lineTo(128,238);g.closePath();
+ g.lineWidth=18;g.strokeStyle='#fff';g.stroke();g.fillStyle='#e8322e';g.fill();
+ return c;
+})();
+const outMarker=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(outMarkerImage),sizeAttenuation:false,transparent:true,depthTest:false,depthWrite:false}));
+outMarker.center.set(.5,0);outMarker.renderOrder=5;outMarker.scale.setScalar(.055);outMarker.visible=false;scene.add(outMarker);
+function drawOutMarker(){
+ const age=S.time-S.pointAt;
+ outMarker.visible=!!S.outCall&&S.state==='between'&&S.pointWinner!=null&&age>=0&&age<1.2&&!Replay.on;
+ if(!outMarker.visible)return;
+ camera.updateMatrixWorld();
+ reactionAnchor.copy(S.pointPos);reactionAnchor.y=0;reactionAnchor.project(camera);
+ reactionAnchor.y+=.02;reactionAnchor.unproject(camera); // tip of the triangle just above the bounce spot
+ outMarker.position.copy(reactionAnchor);
+ outMarker.material.opacity=clamp((1.2-age)/.14,0,1);
+ outMarker.scale.setScalar(.055*(.6+.4*Math.min(1,age/.12))); // quick pop-in
+}
 const reactionAnchor=new THREE.Vector3();
 function drawPointReactions(){
  const age=S.time-S.pointAt;
+ drawOutMarker();
  pointReactions.visible=S.state==='between'&&S.pointWinner!=null&&age>=0&&age<1.2;
  if(!pointReactions.visible)return;
  camera.updateMatrixWorld();
@@ -2700,12 +2815,18 @@ const introCards=players.map(p=>{
  return {card,name,description,portrait,mystery,flash};
 });
 function showOpeningCards(){
- const time=S.time,lineup=S.state==='lineup';
- const preServe=!S.pts[0]&&!S.pts[1]&&!S.faults&&
-  (S.state==='serveReady'||S.state==='toss')&&time>=5&&time<7.90;
- const firstPoint=S.started&&!S.paused&&!S.pts[0]&&!S.pts[1]&&!S.faults;
+ const lineup=S.state==='lineup',firstPoint=S.started&&!S.paused&&!S.pts[0]&&!S.pts[1]&&!S.faults;
+ // Every later point replays the end of the opening (score board, then the cards and Server tag) from
+ // the moment the players are set, skipping the "Start" word; a second serve after a fault shows none.
+ const time=lineup||!S.started||!S.pts[0]&&!S.pts[1]&&!S.faults?S.time:6.4+S.time-(S.readySince??S.time);
+ // On later points the cards stay up while the server holds the ball, and fade as the toss goes up.
+ const holdOn=!lineup&&S.started&&!(!S.pts[0]&&!S.pts[1]&&!S.faults)&&S.state==='serveReady';
+ const tossFade=!lineup&&S.started&&!(!S.pts[0]&&!S.pts[1]&&!S.faults)&&S.state==='toss'?clamp(1-(S.time-(S.tossTime??S.time))/.15,0,1):1;
+ const preServe=!S.faults&&(S.state==='serveReady'||S.state==='toss')&&time>=5&&(time<7.90||holdOn||tossFade>0);
  const openingScore=firstPoint&&!lineup&&S.state==='serveReady'&&time>=5.43;
- document.body.classList.toggle('opening-score',openingScore||(S.state==='between'&&gameOver()&&!Replay.on&&!S.paused));
+ // The big board stays up between points (through the replay) and while the next server gets ready.
+ const laterBoard=S.started&&!S.paused&&!firstPoint&&(S.state==='serveReady'||S.state==='toss'||S.state==='between');
+ document.body.classList.toggle('opening-score',openingScore||laterBoard);
  document.body.classList.toggle('opening-score-wait',firstPoint&&(lineup||S.state==='serveReady'&&!openingScore||S.state==='toss'));
  document.body.classList.toggle('match-active',S.started&&!S.paused&&S.state!=='over'&&S.state!=='menu');
  const open=S.started&&!S.paused&&(lineup||preServe);
@@ -2724,12 +2845,12 @@ function showOpeningCards(){
  }
  if(!open)return;
  introLayer.classList.toggle('serving',!lineup);
- const holdingCards=lineup&&time<4.29,showStart=preServe&&time>=5.43&&time<6.86;
- const servingCards=preServe&&time>=6.945&&time<7.815;
+ const holdingCards=lineup&&time<4.29,showStart=firstPoint&&preServe&&time>=5.43&&time<6.86;
+ const servingCards=preServe&&time>=6.945&&(time<7.815||holdOn||tossFade>0);
  $('startWord').hidden=!showStart;
  $('serverArrow').hidden=!preServe||time<6.89;
  $('serverTag').hidden=!preServe||time<7.04;
- const opacity=lineup?clamp((4.29-time)/.10,0,1):Math.min(clamp((time-6.945)/.12,0,1),clamp((7.815-time)/.15,0,1));
+ const opacity=lineup?clamp((4.29-time)/.10,0,1):Math.min(clamp((time-6.945)/.12,0,1),holdOn?1:tossFade<1?tossFade:clamp((7.815-time)/.15,0,1));
  camera.updateMatrixWorld();
  players.forEach((p,i)=>{
   const {card,name,description,portrait,mystery,flash}=introCards[i];
@@ -2774,7 +2895,8 @@ function animate(dt,t){
  document.body.classList.toggle('live-rally',S.state==='rally'&&!S.paused);
  for(const p of players){const m=p.mesh,h=p.hand;
   drawnAt(p.stepStart,p.pos,drawnSpot);m.g.position.set(drawnSpot.x,0,drawnSpot.z);
-  if(m.mixer){animateTennis(p,dt);continue}
+  m.reach ||= new THREE.Vector3();m.g.position.add(m.reach);
+  if(m.mixer){m.reachHeld=false;m.dt=dt;animateTennis(p,dt);if(!m.reachHeld)m.reach.sub(m.reach.clone().clampLength(0,1.6*dt));continue}
   p.phase+=dt*(p.speed?13:2);
   const sw=p.speed?Math.sin(p.phase)*.6:0;m.legs[0].rotation.x=sw;m.legs[1].rotation.x=-sw;
   m.g.position.y=p.speed?Math.abs(Math.sin(p.phase))*.05:Math.sin(p.phase)*.012;
@@ -2803,7 +2925,7 @@ function animate(dt,t){
  for(const p of players)if(p.mesh.ballPull)ballM.position.add(p.mesh.ballPull);
  ballM.position.y+=Math.max(0,BR*ballVisualScale-ballM.position.y);
  // The lineup shows only the players, as in the original: no ball resting by the baseline.
- {const show=S.state!=='lineup'&&S.state!=='menu';ballM.visible=ballSh.visible=show}
+ {const show=S.state!=='lineup'&&S.state!=='menu'&&!ball.held;ballM.visible=ballSh.visible=show} // the ball first appears with the toss
  ballSh.position.set(ballM.position.x,.012,ballM.position.z);const sc=clamp(1.2-ball.pos.y*.15,.5,1.2);ballSh.scale.set(sc,sc,1);
  updateMatchCamera(dt);updateTurfFilter(dt);poseLineup(dt);showOpeningCards();
  drawPointReactions();
