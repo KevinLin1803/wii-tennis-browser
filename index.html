@@ -1508,12 +1508,20 @@ async function installVenue(){
  for(const [side,row] of [[-1,leftSeats],[1,rightSeats],[-1,fillRow(leftSeats,0)],[1,fillRow(rightSeats,5)]])
   for(const z of row)seats.push([(side<0?-9.8:9.91),side<0 ? .72 : .91,z+(side<0?.53:0)]);
  let bodyGeometry=new THREE.CylinderGeometry(.14,.205,.51,12),handGeometry;
+ // The body's neck joint (its 'head' bone) in body-geometry space: each head is seated on it.
+ const neckJoint=new THREE.Vector3(0,.145,0);
  try{
   const spectator=await importedAsset('fan');
   spectator.traverse(mesh=>{
    if(!mesh.isSkinnedMesh)return;
    const geometry=mesh.geometry.clone();
-   geometry.rotateY(Math.PI/2);geometry.center();geometry.scale(5,5,5);
+   const headBone=mesh.skeleton.bones.findIndex(bone=>bone.name==='head');
+   const neck=headBone<0?null:new THREE.Vector3().setFromMatrixPosition(mesh.skeleton.boneInverses[headBone].clone().invert())
+    .applyMatrix4(mesh.bindMatrixInverse).applyAxisAngle(new THREE.Vector3(0,1,0),Math.PI/2);
+   geometry.rotateY(Math.PI/2);geometry.computeBoundingBox();
+   const middle=geometry.boundingBox.getCenter(new THREE.Vector3());
+   geometry.center();geometry.scale(5,5,5);
+   if(neck)neckJoint.copy(neck).sub(middle).multiplyScalar(5);
    const hands=[],shirt=[],joints=geometry.attributes.skinIndex;
    const isHand=i=>mesh.skeleton.bones[joints.getX(i)].name.startsWith('hand_');
    for(let i=0;i<geometry.index.count;i+=3){
@@ -1564,7 +1572,7 @@ async function installVenue(){
  const heads=new THREE.InstancedMesh(headGeo,faceMat,seats.length);
  const hair=new THREE.InstancedMesh(new THREE.SphereGeometry(.213,12,8,0,2*Math.PI,0,1.38),mat(0xffffff),seats.length);
  const ears=new THREE.InstancedMesh(new THREE.SphereGeometry(.10,8,6),mat(0xb87948),seats.length*2);
- const pose=new THREE.Object3D(),color=new THREE.Color();
+ const pose=new THREE.Object3D(),color=new THREE.Color(),necks=[],bodyUp=[];
  seats.forEach(([x,y,z],i)=>{
   // Front-row spectators look across the playing surface with slight variation along the bench.
   const facing=Math.atan2(-x,16.-.47*z+.65*((i%3)-1));
@@ -1575,84 +1583,65 @@ async function installVenue(){
   pose.scale.set(1.98+.08*stagger,1.73+.09*stagger,1.61);pose.updateMatrix();fans.setMatrixAt(i,pose.matrix);
   fans.setColorAt(i,color.setHex(crowdShirts[i%crowdShirts.length]));
   if(hands){hands.setMatrixAt(i,pose.matrix);hands.setColorAt(i,color.setHex(skinCols[complexion]))}
-  pose.position.set(x,y+.725+.035*stagger,z);pose.rotation.set(0,facing,0);pose.scale.set(1,1.1,1);pose.updateMatrix();
+  // Seat the head on this body's neck bone, carried along the body's own lean and tilt.
+  // A Mii's head is centred straight above its neck pivot, so turning it keeps it there.
+  const neck=neckJoint.clone().applyMatrix4(pose.matrix);
+  const up=new THREE.Vector3(0,1,0).applyQuaternion(pose.quaternion);
+  necks.push(neck.clone());bodyUp.push(up.clone());
+  const head=neck.addScaledVector(up,.18);
+  pose.position.copy(head);pose.rotation.set(0,facing,0);pose.scale.set(1,1.1,1);pose.updateMatrix();
   heads.setMatrixAt(i,pose.matrix);
   pose.rotateX(.10+(i%3)*.11);pose.rotateZ(((i%5)-2)*.07);
   pose.scale.y*=1+(i%3)*.07;pose.updateMatrix();hair.setMatrixAt(i,pose.matrix);
   pose.rotation.set(0,facing,0);pose.scale.set(1,1.1,1);
   for(let e=0;e<2;e++){
    const offset=(e-.5)*.40;
-   pose.position.set(x+Math.cos(facing)*offset,y+.75,z-Math.sin(facing)*offset);
+   pose.position.set(head.x+Math.cos(facing)*offset,head.y+.025,head.z-Math.sin(facing)*offset);
    pose.updateMatrix();ears.setMatrixAt(i*2+e,pose.matrix);
   }
   heads.setColorAt(i,color.setHex(skinCols[complexion]));
   hair.setColorAt(i,color.setHex([0x37291e,0x191916,0x6a452d,0x967440][i%4]));
  });
  audience.add(fans,heads,hair,ears);monkeyScenery.push(ears);
- // At gallery distance each entire head covers only a few pixels. Sample two
- // neighboring views of a lit character turntable as the replay camera moves.
+ // Real 3D Mii heads (blender/mii/spectators/export_guest_heads.py): each seat wears one of
+ // three guest heads with its own hair and skin colour, sits on its body's neck bone and turns
+ // to follow the ball. Being geometry, it stays sharp and keeps its true shape at any angle.
  try{
-  const atlas=await new THREE.TextureLoader().loadAsync('models/mii/gallery-spectators.webp?v=seated35');
-  const geo=new THREE.PlaneGeometry(.625,.545);
-  // Each front-row guest has eight azimuths with independently shaded hair and skin.
-  // The atlas holds 25 painted guests. Extra seats reuse them, skipping the three head-turning rows.
-  const styles=Float32Array.from(seats,(_,i)=>i<25?i:3+(i*7)%22);
-  geo.setAttribute('portraitRow',new THREE.InstancedBufferAttribute(styles,1));
-  const trackedSeats=seats.slice(0,3).map(([x,,z],i)=>({
-   x,z,rest:Math.atan2(-x,16.-.47*z+.65*((i%3)-1)),speed:0,rate:16+2*Math.sin(i*1.37)
-  }));
-  const yaw=new THREE.InstancedBufferAttribute(Float32Array.from(seats,(_,i)=>trackedSeats[i]?.rest||0),1);
-  yaw.setUsage(THREE.DynamicDrawUsage);geo.setAttribute('gazeYaw',yaw);
-  const material=new THREE.ShaderMaterial({
-   uniforms:{portraits:{value:atlas},attention:{value:new THREE.Vector3()}},
-   vertexShader:`
-    attribute float portraitRow; attribute float gazeYaw; uniform vec3 attention;
-    varying vec2 cellUV;varying float viewIndex;varying float row;
-    void main(){
-     vec3 origin=instanceMatrix[3].xyz;
-     vec3 sight=cameraPosition-origin;
-     vec2 rest=normalize(instanceMatrix[2].xz);
-     vec2 gaze=normalize(mix(rest,normalize(attention.xy-origin.xz),attention.z));
-     if(portraitRow<3.)gaze=vec2(sin(gazeYaw),cos(gazeYaw));
-     float yaw=atan(dot(sight.xz,vec2(gaze.y,-gaze.x)),dot(sight.xz,gaze));
-     viewIndex=mod(yaw*1.273239545,8.);
-     row=portraitRow;cellUV=uv;
-     vec4 eye=modelViewMatrix*vec4(origin,1.);
-     eye.xy+=position.xy*(portraitRow==1.?vec2(1.18,.92):vec2(1.));
-     eye.z+=.15; // Position the portrait at the face surface, ahead of the neck.
-     gl_Position=projectionMatrix*eye;
-    }`,
-   fragmentShader:`
-    uniform sampler2D portraits;
-    varying vec2 cellUV;varying float viewIndex;varying float row;
-    vec4 sampleView(float col){
-     return texture2D(portraits,(vec2(mod(col,8.),31.-row)+cellUV)/vec2(8.,32.));
-    }
-    void main(){
-     float col=floor(viewIndex);
-     vec4 a=sampleView(col),b=sampleView(col+1.);
-     // Blend across the whole gap between the 8 views, so a turning head never holds one picture then jumps.
-     float t=smoothstep(0.,1.,fract(viewIndex));
-     float alpha=mix(a.a,b.a,t);
-     if(alpha<.40)discard;
-     vec3 head=mix(a.rgb*a.a,b.rgb*b.a,t)/alpha;
-     // Warm outdoor key on the crown, with cool fill below the hairline.
-     vec2 disk=(cellUV-.5)*vec2(2.2,2.0);
-     vec3 normal=vec3(disk,sqrt(max(0.,1.-dot(disk,disk))));
-     float key=max(0.,dot(normal,normalize(vec3(-.64,.68,.27))));
-     float hair=1.-smoothstep(.28,.64,head.r);
-     head=head*(.90+.11*key)+vec3(.09,.096,.052)*key*(.45+.55*hair);
-     gl_FragColor=vec4(head*vec3(.94,.95,.86),1.);
-    }`
+  const guestHeads=(await new THREE.GLTFLoader().loadAsync('models/mii/guest-heads.glb?v=heads1')).scene;
+  const HEAD_SCALE=.55,HEAD_LIFT=-.05; // guest head size in metres per model unit, and chin height over the neck
+  const hairCols=[0x2b2018,0x141312,0x5a3a24,0x8a6a3c,0xc9a25e,0xa9a9a2,0x6e2f1c];
+  const looks=seats.map((_,i)=>{const style=i<25?i:3+(i*7)%22;return{guest:style%3,hair:hairCols[(style*5)%hairCols.length]}});
+  const pivots=necks.map((neck,i)=>neck.clone().addScaledVector(bodyUp[i],HEAD_LIFT));
+  const rests=seats.map(([x,,z],i)=>Math.atan2(-x,16.-.47*z+.65*((i%3)-1)));
+  const yaws=Float32Array.from(rests);
+  const group=new THREE.Group(),parts=[];
+  ['A','C','F'].forEach((guest,g)=>{
+   const mine=looks.map((look,i)=>look.guest===g?i:-1).filter(i=>i>=0);
+   if(!mine.length)return;
+   guestHeads.traverse(src=>{
+    if(!src.isMesh||!src.name.startsWith(guest+'_'))return;
+    const part=src.name.slice(2),decal=!!src.material.map; // the face features and nose line are textured cut-outs
+    if(decal)src.material.map.encoding=THREE.LinearEncoding; // the canvas shows linear values, as for the players
+    const mesh=new THREE.InstancedMesh(src.geometry,new THREE.MeshLambertMaterial({map:src.material.map,
+     side:THREE.DoubleSide,alphaTest:decal?.3:0}),mine.length);
+    if(!decal)mine.forEach((seat,k)=>mesh.setColorAt(k,color.setHex(part==='Hair'?looks[seat].hair:
+     skinCols[(seat*13+Math.floor(seat/7))%skinCols.length])));
+    mesh.frustumCulled=false;
+    group.add(mesh);parts.push({mesh,mine});
+   });
   });
-  miiCrowdHeads=new THREE.InstancedMesh(geo,material,seats.length);
-  for(let i=0;i<seats.length;i++){
-   heads.getMatrixAt(i,pose.matrix);miiCrowdHeads.setMatrixAt(i,pose.matrix);
-  }
-  miiCrowdHeads.frustumCulled=false;
+  const trackedSeats=[0,1,2].map(i=>({x:pivots[i].x,z:pivots[i].z,rest:rests[i],speed:0,rate:16+2*Math.sin(i*1.37)}));
+  const placed=seats.map(()=>new THREE.Matrix4()),place=new THREE.Object3D();
+  const poseHeads=()=>{
+   seats.forEach((_,i)=>{place.position.copy(pivots[i]);place.rotation.set(0,yaws[i],0);place.scale.setScalar(HEAD_SCALE);
+    place.updateMatrix();placed[i].copy(place.matrix)});
+   for(const {mesh,mine} of parts){mine.forEach((seat,k)=>mesh.setMatrixAt(k,placed[seat]));mesh.instanceMatrix.needsUpdate=true}
+  };
+  poseHeads();
   let gazeTime=0;
   const gazeVel=new THREE.Vector3(),gazeLast=new THREE.Vector3(),gazeSpring=new THREE.Vector2(),gazeOmega=14;
-  miiCrowdHeads.onBeforeRender=()=>{
+  const attention=new THREE.Vector3();
+  parts[0].mesh.onBeforeRender=()=>{
    const now=performance.now()/1000,dt=Math.min(.1,Math.max(0.,now-gazeTime));gazeTime=now;
    if(dt<=0)return;
    // Watch the ball as drawn, so replays are followed too.
@@ -1660,17 +1649,23 @@ async function installVenue(){
    gazeLast.copy(ballM.position);
    if(seen.vel.length()>80)seen.vel.set(0,0,0); // the ball was placed, not flown
    const tracking=(S.state==='rally'&&ball.live)||Replay.on;
-   const group=material.uniforms.attention.value;
    const targetZ=36.*Math.tanh((seen.pos.z+.12*seen.vel.z)/5.);
    // A critically damped spring: the crowd's gaze speeds up and slows down into each turn
    // (about 0.3 s end to end) instead of whipping across and stopping dead.
    for(let left=dt;left>1e-6;){
     const h=Math.min(left,1/120);left-=h;
-    gazeSpring.x+=(gazeOmega*gazeOmega*(seen.pos.x-group.x)-2*gazeOmega*gazeSpring.x)*h;
-    gazeSpring.y+=(gazeOmega*gazeOmega*(targetZ-group.y)-2*gazeOmega*gazeSpring.y)*h;
-    group.x+=gazeSpring.x*h;group.y+=gazeSpring.y*h;
+    gazeSpring.x+=(gazeOmega*gazeOmega*(seen.pos.x-attention.x)-2*gazeOmega*gazeSpring.x)*h;
+    gazeSpring.y+=(gazeOmega*gazeOmega*(targetZ-attention.y)-2*gazeOmega*gazeSpring.y)*h;
+    attention.x+=gazeSpring.x*h;attention.y+=gazeSpring.y*h;
    }
-   group.z+=((tracking?1:0)-group.z)*(1.-Math.exp(-6.*dt));
+   attention.z+=((tracking?1:0)-attention.z)*(1.-Math.exp(-6.*dt));
+   // The crowd turns together toward a point that leads the ball down the court.
+   for(let i=trackedSeats.length;i<seats.length;i++){
+    const p=pivots[i],r=rests[i];
+    let tx=attention.x-p.x,tz=attention.y-p.z;const len=Math.hypot(tx,tz)||1;
+    const gx=Math.sin(r)+(tx/len-Math.sin(r))*attention.z,gz=Math.cos(r)+(tz/len-Math.cos(r))*attention.z;
+    yaws[i]=Math.atan2(gx,gz);
+   }
    for(let i=0;i<trackedSeats.length;i++){
     const g=trackedSeats[i];
     // Turn from this seat toward the ball. A short lead follows its flight,
@@ -1684,14 +1679,15 @@ async function installVenue(){
      const off=Math.atan2(Math.sin(target-g.rest),Math.cos(target-g.rest));
      target=g.rest+clamp(off,-1.2,1.2);
     }
-    const error=Math.atan2(Math.sin(yaw.getX(i)-target),Math.cos(yaw.getX(i)-target));
+    const error=Math.atan2(Math.sin(yaws[i]-target),Math.cos(yaws[i]-target));
     const rate=g.rate,decay=Math.exp(-rate*dt),travel=(g.speed+rate*error)*dt;
-    yaw.setX(i,target+(error+travel)*decay);g.speed=(g.speed-rate*travel)*decay;
+    yaws[i]=target+(error+travel)*decay;g.speed=(g.speed-rate*travel)*decay;
    }
-   yaw.needsUpdate=true;
+   poseHeads();
   };
-  audience.add(miiCrowdHeads);monkeyScenery.push(heads,hair);
- }catch(error){console.warn('Gallery portraits unavailable',error)}
+  miiCrowdHeads=group;
+  audience.add(group);monkeyScenery.push(heads,hair);
+ }catch(error){console.warn('Spectator heads unavailable',error)}
  applyTheme();
 }
 installVenue().catch(console.error);
