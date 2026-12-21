@@ -1642,17 +1642,38 @@ async function installVenue(){
    fragmentShader:`
     uniform sampler2D portraits;
     varying vec2 cellUV;varying float viewIndex;varying float row;
-    vec4 sampleView(float col){
-     return texture2D(portraits,(vec2(mod(col,8.),31.-row)+cellUV)/vec2(8.,32.));
+    vec4 sampleView(float col,vec2 at){
+     at=clamp(at,vec2(.01),vec2(.99)); // stay inside this cell of the atlas
+     return texture2D(portraits,(vec2(mod(col,8.),31.-row)+at)/vec2(8.,32.));
     }
     void main(){
-     float col=floor(viewIndex);
-     vec4 a=sampleView(col),b=sampleView(col+1.);
-     // Blend across the whole gap between the 8 views, so a turning head never holds one picture then jumps.
-     float t=smoothstep(0.,1.,fract(viewIndex));
-     float alpha=mix(a.a,b.a,t);
+     float col=floor(viewIndex),t=fract(viewIndex);
+     // The 8 painted views are 45 degrees apart. Make every angle between them by
+     // treating the head as a ball: each point of the face is carried around it to where
+     // it sits at this exact angle, then found in the two nearest views. Features then
+     // slide smoothly across the head instead of one picture fading into the next.
+     const float STEP=.785398; // 45 degrees
+     vec2 c=vec2(.5,.48),radius=vec2(.39,.44);
+     vec2 p=(cellUV-c)/radius;
+     float across=sqrt(max(0.,1.-p.y*p.y)); // half-width of the head at this height
+     float s=clamp(p.x/max(across,1e-3),-1.,1.);
+     float lon=asin(s);
+     float da=lon+t*STEP,db=lon-(1.-t)*STEP; // the same surface point as seen in each view
+     vec2 atA=vec2(c.x+radius.x*across*sin(clamp(da,-1.5708,1.5708)),cellUV.y);
+     vec2 atB=vec2(c.x+radius.x*across*sin(clamp(db,-1.5708,1.5708)),cellUV.y);
+     // How squarely each view saw that point: a point near its edge contributes little.
+     float wa=(1.-t)*smoothstep(0.,.35,cos(da)),wb=t*smoothstep(0.,.35,cos(db));
+     vec4 a=sampleView(col,atA),b=sampleView(col+1.,atB);
+     // Hair standing out past the ball keeps the plain blend of the two pictures.
+     float inside=smoothstep(1.,.85,length(p));
+     vec4 a0=sampleView(col,cellUV),b0=sampleView(col+1.,cellUV);
+     float k=smoothstep(0.,1.,t);
+     float alpha=mix(a0.a,b0.a,k);
      if(alpha<.40)discard;
-     vec3 head=mix(a.rgb*a.a,b.rgb*b.a,t)/alpha;
+     vec3 plain=mix(a0.rgb*a0.a,b0.rgb*b0.a,k)/alpha;
+     float w=wa*a.a+wb*b.a;
+     vec3 turned=w>1e-3?(a.rgb*a.a*wa+b.rgb*b.a*wb)/w:plain;
+     vec3 head=mix(plain,turned,inside*step(1e-3,w));
      // Warm outdoor key on the crown, with cool fill below the hairline.
      vec2 disk=(cellUV-.5)*vec2(2.2,2.0);
      vec3 normal=vec3(disk,sqrt(max(0.,1.-dot(disk,disk))));
