@@ -1508,12 +1508,20 @@ async function installVenue(){
  for(const [side,row] of [[-1,leftSeats],[1,rightSeats],[-1,fillRow(leftSeats,0)],[1,fillRow(rightSeats,5)]])
   for(const z of row)seats.push([(side<0?-9.8:9.91),side<0 ? .72 : .91,z+(side<0?.53:0)]);
  let bodyGeometry=new THREE.CylinderGeometry(.14,.205,.51,12),handGeometry;
+ // The body's neck joint (its 'head' bone) in body-geometry space: each head is seated on it.
+ const neckJoint=new THREE.Vector3(0,.145,0);
  try{
   const spectator=await importedAsset('fan');
   spectator.traverse(mesh=>{
    if(!mesh.isSkinnedMesh)return;
    const geometry=mesh.geometry.clone();
-   geometry.rotateY(Math.PI/2);geometry.center();geometry.scale(5,5,5);
+   const headBone=mesh.skeleton.bones.findIndex(bone=>bone.name==='head');
+   const neck=headBone<0?null:new THREE.Vector3().setFromMatrixPosition(mesh.skeleton.boneInverses[headBone].clone().invert())
+    .applyMatrix4(mesh.bindMatrixInverse).applyAxisAngle(new THREE.Vector3(0,1,0),Math.PI/2);
+   geometry.rotateY(Math.PI/2);geometry.computeBoundingBox();
+   const middle=geometry.boundingBox.getCenter(new THREE.Vector3());
+   geometry.center();geometry.scale(5,5,5);
+   if(neck)neckJoint.copy(neck).sub(middle).multiplyScalar(5);
    const hands=[],shirt=[],joints=geometry.attributes.skinIndex;
    const isHand=i=>mesh.skeleton.bones[joints.getX(i)].name.startsWith('hand_');
    for(let i=0;i<geometry.index.count;i+=3){
@@ -1575,14 +1583,19 @@ async function installVenue(){
   pose.scale.set(1.98+.08*stagger,1.73+.09*stagger,1.61);pose.updateMatrix();fans.setMatrixAt(i,pose.matrix);
   fans.setColorAt(i,color.setHex(crowdShirts[i%crowdShirts.length]));
   if(hands){hands.setMatrixAt(i,pose.matrix);hands.setColorAt(i,color.setHex(skinCols[complexion]))}
-  pose.position.set(x,y+.725+.035*stagger,z);pose.rotation.set(0,facing,0);pose.scale.set(1,1.1,1);pose.updateMatrix();
+  // Seat the head on this body's neck bone, carried along the body's own lean and tilt.
+  // A Mii's head is centred straight above its neck pivot, so turning it keeps it there.
+  const neck=neckJoint.clone().applyMatrix4(pose.matrix);
+  const up=new THREE.Vector3(0,1,0).applyQuaternion(pose.quaternion);
+  const head=neck.addScaledVector(up,.18);
+  pose.position.copy(head);pose.rotation.set(0,facing,0);pose.scale.set(1,1.1,1);pose.updateMatrix();
   heads.setMatrixAt(i,pose.matrix);
   pose.rotateX(.10+(i%3)*.11);pose.rotateZ(((i%5)-2)*.07);
   pose.scale.y*=1+(i%3)*.07;pose.updateMatrix();hair.setMatrixAt(i,pose.matrix);
   pose.rotation.set(0,facing,0);pose.scale.set(1,1.1,1);
   for(let e=0;e<2;e++){
    const offset=(e-.5)*.40;
-   pose.position.set(x+Math.cos(facing)*offset,y+.75,z-Math.sin(facing)*offset);
+   pose.position.set(head.x+Math.cos(facing)*offset,head.y+.025,head.z-Math.sin(facing)*offset);
    pose.updateMatrix();ears.setMatrixAt(i*2+e,pose.matrix);
   }
   heads.setColorAt(i,color.setHex(skinCols[complexion]));
@@ -1598,9 +1611,10 @@ async function installVenue(){
   // The atlas holds 25 painted guests. Extra seats reuse them, skipping the three head-turning rows.
   const styles=Float32Array.from(seats,(_,i)=>i<25?i:3+(i*7)%22);
   geo.setAttribute('portraitRow',new THREE.InstancedBufferAttribute(styles,1));
-  const trackedSeats=seats.slice(0,3).map(([x,,z],i)=>({
-   x,z,rest:Math.atan2(-x,16.-.47*z+.65*((i%3)-1)),speed:0,rate:16+2*Math.sin(i*1.37)
-  }));
+  const trackedSeats=seats.slice(0,3).map(([x,,z],i)=>{
+   heads.getMatrixAt(i,pose.matrix);const at=new THREE.Vector3().setFromMatrixPosition(pose.matrix);
+   return {x:at.x,z:at.z,rest:Math.atan2(-x,16.-.47*z+.65*((i%3)-1)),speed:0,rate:16+2*Math.sin(i*1.37)};
+  });
   const yaw=new THREE.InstancedBufferAttribute(Float32Array.from(seats,(_,i)=>trackedSeats[i]?.rest||0),1);
   yaw.setUsage(THREE.DynamicDrawUsage);geo.setAttribute('gazeYaw',yaw);
   const material=new THREE.ShaderMaterial({
@@ -1618,8 +1632,11 @@ async function installVenue(){
      viewIndex=mod(yaw*1.273239545,8.);
      row=portraitRow;cellUV=uv;
      vec4 eye=modelViewMatrix*vec4(origin,1.);
-     eye.xy+=position.xy*(portraitRow==1.?vec2(1.18,.92):vec2(1.));
-     eye.z+=.15; // Position the portrait at the face surface, ahead of the neck.
+     // Bring the portrait forward to the face surface, ahead of the neck, along the line of sight,
+     // so it still lands on the neck from every camera angle instead of sliding toward the screen centre.
+     float near=1.-.15/length(eye.xyz);
+     eye.xyz*=near;
+     eye.xy+=near*position.xy*(portraitRow==1.?vec2(1.18,.92):vec2(1.));
      gl_Position=projectionMatrix*eye;
     }`,
    fragmentShader:`
